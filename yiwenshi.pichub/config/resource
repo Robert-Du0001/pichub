@@ -1,0 +1,28 @@
+{
+    "data-share":
+    {
+        "shares":
+        [
+            {
+                "name": "yiwenshi.pichub",
+                "permission":
+                {
+                    "rw":
+                    [
+                        "yiwenshi.pichub"
+                    ]
+                }
+            },
+            {
+                "name": "yiwenshi.pichub/data",
+                "permission":
+                {
+                    "rw":
+                    [
+                        "yiwenshi.pichub"
+                    ]
+                }
+            }
+        ]
+    }
+}

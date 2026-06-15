@@ -1,2 +1,12 @@
+.idea
+.DS_Store
+.env
+.env.*
+!.env.example
+storage
+tmp
+*.db
+
+node_modules
+
 *.fpk
-yiwenshi.pichub/app/server/*

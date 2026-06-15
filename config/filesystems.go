@@ -1,0 +1,51 @@
+package config
+
+import (
+	"github.com/goravel/framework/support/path"
+
+	"pichub/app/facades"
+)
+
+func init() {
+	config := facades.Config()
+
+	// 获取存储位置
+	picpath := facades.Config().Env("TRIM_DATA_SHARE_PATHS")
+	if picpath != nil {
+		picpath = picpath.(string) + "/data"
+	} else {
+		picpath = path.Storage("app/pictures")
+	}
+
+	config.Add("filesystems", map[string]any{
+		// Default Filesystem Disk
+		//
+		// Here you may specify the default filesystem disk that should be used
+		// by the framework. The "local" disk, as well as a variety of cloud
+		// based disks are available to your application. Just store away!
+		"default": "local",
+
+		// Filesystem Disks
+		//
+		// Here you may configure as many filesystem "disks" as you wish, and you
+		// may even configure multiple disks of the same driver. Defaults have
+		// been set up for each driver as an example of the required values.
+		//
+		// Supported Drivers: "local", "custom"
+		"disks": map[string]any{
+			"local": map[string]any{
+				"driver": "local",
+				"root":   path.Storage("app"),
+			},
+			"public": map[string]any{
+				"driver": "local",
+				"root":   path.Storage("app/public"),
+				"url":    config.Env("APP_URL", "").(string) + "/storage",
+			},
+			"pictures": map[string]any{
+				"driver": "local",
+				"root":   picpath,
+			},
+		},
+	})
+}

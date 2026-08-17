@@ -71,13 +71,14 @@ func PictureTypeFromExt(ext string) PictureType {
 	}
 }
 
-// 图片
 type Picture struct {
 	orm.Model
 	orm.SoftDeletes
 
+	// 所属用户ID
+	UserID uint
 	// 所属文件夹
-	FolderId uint
+	FolderID uint
 	// 图片地址
 	Src string
 	// 缩略图地址
@@ -92,13 +93,7 @@ type Picture struct {
 	Type PictureType
 	// 是否收藏
 	Starred bool
+
 	// 多对多标签
 	Tags []Tag `gorm:"many2many:picture_tag" json:"tags,omitempty"`
-}
-
-// 标签
-type Tag struct {
-	ID uint `gorm:"primaryKey" json:"id"`
-	// 标签名
-	Name string `json:"name"`
 }

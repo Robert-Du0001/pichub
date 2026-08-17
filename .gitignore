@@ -6,6 +6,7 @@
 storage
 tmp
 *.db
+.apifox
 
 node_modules
 

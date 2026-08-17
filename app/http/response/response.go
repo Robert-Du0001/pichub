@@ -6,13 +6,19 @@ import (
 	"github.com/goravel/framework/contracts/http"
 )
 
+// 响应数据类型
+type response[T any] struct {
+	Msg  string `json:"msg"`
+	Data T      `json:"data"`
+}
+
 // 请求成功 - 200
-func Ok(ctx http.Context, msg string, data any) http.Response {
+func Ok[T any](ctx http.Context, msg string, data T) http.Response {
 	return ctx.Response().Json(
 		http.StatusOK,
-		http.Json{
-			"msg":  msg,
-			"data": data,
+		response[T]{
+			Msg:  msg,
+			Data: data,
 		},
 	)
 }
@@ -33,8 +39,7 @@ func Unauthorized(ctx http.Context, code string) http.AbortableResponse {
 	return ctx.Response().Json(
 		http.StatusUnauthorized,
 		http.Json{
-			"msg":  "身份验证失败[" + code + "]",
-			"data": nil,
+			"msg": "身份验证失败[" + code + "]",
 		},
 	)
 }
@@ -44,8 +49,7 @@ func InternalServerError(ctx http.Context, msg, code string, err error) http.Res
 	return ctx.Response().Json(
 		http.StatusInternalServerError,
 		http.Json{
-			"msg":  fmt.Sprintf("%s：%s[%s]", msg, err.Error(), code),
-			"data": nil,
+			"msg": fmt.Sprintf("%s：%s[%s]", msg, err.Error(), code),
 		},
 	)
 }

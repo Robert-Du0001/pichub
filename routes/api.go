@@ -9,12 +9,15 @@ import (
 )
 
 func Api() {
-	pictureController := controllers.NewPictureController()
+	userController := controllers.NewUserController()
 	folderController := controllers.NewFolderController()
+	pictureController := controllers.NewPictureController()
 	tagController := controllers.NewTagController()
 
-	facades.Route().Prefix("app/pichub/api").Middleware(middleware.Auth()).
+	facades.Route().Prefix("app/pichub/api").Middleware(&middleware.Auth{}).
 		Group(func(router route.Router) {
+			router.Get("user", userController.Show)
+
 			router.Prefix("folders").Group(func(router route.Router) {
 				router.Get("", folderController.Index)
 				router.Post("", folderController.Store)
@@ -31,15 +34,14 @@ func Api() {
 				router.Get("stats", pictureController.Stats)
 				router.Get("{id}/file", pictureController.File)
 				router.Get("{id}/thumbnail", pictureController.Thumbnail)
-				router.Put("{id}/star", pictureController.ToggleStar)
 				router.Put("{id}", pictureController.Update)
+				router.Put("{id}/star", pictureController.ToggleStar)
+				router.Get("trash", pictureController.Trash)
 				router.Delete("{id}", pictureController.Destroy)
 				router.Post("", pictureController.Store)
-
-				router.Get("trash", pictureController.Trash)
-				router.Put("{id}/restore", pictureController.Restore)
-				router.Delete("{id}/force", pictureController.ForceDelete)
 				router.Delete("trash", pictureController.EmptyTrash)
+				router.Delete("{id}/force", pictureController.ForceDelete)
+				router.Put("{id}/restore", pictureController.Restore)
 			})
 		})
 }

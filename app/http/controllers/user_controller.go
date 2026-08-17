@@ -1,0 +1,45 @@
+package controllers
+
+import (
+	"pichub/app/http/dto"
+	"pichub/app/http/response"
+	"pichub/app/models"
+	"strconv"
+
+	"github.com/goravel/framework/contracts/http"
+)
+
+type UserController struct{}
+
+func NewUserController() *UserController {
+	return &UserController{}
+}
+
+// @Title 获取用户信息
+//
+// @Description 获取当前用户的信息
+//
+// @Resource 用户
+//
+// @Success 200 object dto.OkResponse[UserShowResponseData] "成功响应"
+//
+// @Failure 401 object dto.UnauthorizedResponse "鉴权失败"
+//
+// @Failure 500 object dto.InternalServerErrorResponse "服务端错误"
+//
+// @Route /user [GET]
+func (r *UserController) Show(ctx http.Context) http.Response {
+	fnUser := ctx.Value(models.FnUser).(models.FnUserHeaderT)
+
+	val, err := strconv.ParseUint(fnUser.UserID, 10, 0)
+	if err != nil {
+		return response.InternalServerError(ctx, "转换userID失败", "E1", err)
+	}
+	userID := uint(val)
+
+	return response.Ok(ctx, "获取成功", dto.UserShowResponseData{
+		UserID:   userID,
+		IsAdmin:  fnUser.IsAdmin == "true",
+		UserName: fnUser.UserName,
+	})
+}

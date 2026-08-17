@@ -1,9 +1,9 @@
 appname               = pichub
-version               = 1.0.0
+version               = 1.0.1
 display_name          = 图库
 desc                  = PicHub 是一款专为飞牛云 (fnOS) 打造的独立第三方轻量级素材与资料图片管理工具。
-arch                  = x86_64
 source                = thirdparty
+platform              = x86
 maintainer            = 异闻师
 distributor           = 异闻师
 desktop_uidir         = ui

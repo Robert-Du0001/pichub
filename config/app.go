@@ -1,8 +1,6 @@
 package config
 
 import (
-	"github.com/goravel/framework/support/carbon"
-
 	"pichub/app/facades"
 )
 
@@ -24,7 +22,7 @@ func init() {
 		// This value determines the "environment" your application is currently
 		// running in. This may determine how you prefer to configure various
 		// services the application utilizes. Set this in your ".env" file.
-		"env": config.Env("APP_ENV", "local"),
+		"env": config.Env("APP_ENV", "production"),
 
 		// Application Debug Mode
 		"debug": config.Env("APP_DEBUG", false),
@@ -34,14 +32,14 @@ func init() {
 		// Here you may specify the default timezone for your application.
 		// Example: UTC, Asia/Shanghai
 		// More: https://en.wikipedia.org/wiki/List_of_tz_database_time_zones
-		"timezone": carbon.UTC,
+		"timezone": "Asia/Shanghai",
 
 		// Application Locale Configuration
 		//
 		// The application locale determines the default locale that will be used
 		// by the translation service provider. You are free to set this value
 		// to any of the locales which will be supported by the application.
-		"locale": "en",
+		"locale": "zh-CN",
 
 		// Application Fallback Locale
 		//
@@ -55,5 +53,20 @@ func init() {
 		// 32 character string, otherwise these encrypted strings
 		// will not be safe. Please do this before deploying an application!
 		"key": config.Env("APP_KEY", ""),
+		"maintenance": map[string]any{
+			// Maintenance Mode Driver
+			//
+			// These configuration options determine the driver used to determine and
+			// manage Goravel's "maintenance mode" status. The "cache" driver will
+			// allow maintenance mode to be controlled across multiple machines.
+			//
+			// Supported drivers: "file", "cache"
+			"driver": config.Env("APP_MAINTENANCE_DRIVER", "file"),
+			// Maintenance Mode Store
+			//
+			// This option controls the cache store used by the "cache" maintenance
+			// driver. Leave it empty to use the default cache store.
+			"store": config.Env("APP_MAINTENANCE_STORE", ""),
+		},
 	})
 }

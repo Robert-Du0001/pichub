@@ -3,9 +3,7 @@ package config
 import (
 	"pichub/app/facades"
 
-	"github.com/gin-gonic/gin/render"
 	"github.com/goravel/framework/contracts/route"
-	"github.com/goravel/gin"
 	ginfacades "github.com/goravel/gin/facades"
 )
 
@@ -16,24 +14,19 @@ func init() {
 		// HTTP Drivers
 		"drivers": map[string]any{
 			"gin": map[string]any{
-				// Optional, default is 4096 KB
 				"body_limit":   4096,
 				"header_limit": 4096,
 				"route": func() (route.Route, error) {
 					return ginfacades.Route("gin"), nil
 				},
-				// Optional, default is http/template
-				"template": func() (render.HTMLRender, error) {
-					return gin.DefaultTemplate()
-				},
 			},
 		},
 		// HTTP URL
-		"url": config.Env("APP_URL", "http://localhost"),
+		"url": config.Env("APP_URL", ""),
 		// HTTP Host
-		"host": config.Env("APP_HOST", "127.0.0.1"),
+		"host": config.Env("APP_HOST", ""),
 		// HTTP Port
-		"port": config.Env("APP_PORT", "3000"),
+		"port": config.Env("APP_PORT", ""),
 		// Unix Socket path (优先于 host:port)
 		// 设置后 HTTP 服务将通过 Unix Socket 启动
 		// 例如: /var/run/pichub.sock 或 /tmp/pichub.sock
@@ -88,10 +81,4 @@ func init() {
 			},
 		},
 	})
-
-	// 如果配置了 Unix Socket，则禁用默认的端口路由运行器
-	socketPath := config.Env("APP_SOCKET", "")
-	if socketPath != "" {
-		config.Add("app.auto_run", false)
-	}
 }

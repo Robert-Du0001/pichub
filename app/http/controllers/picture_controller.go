@@ -3,16 +3,16 @@ package controllers
 import (
 	"fmt"
 	"path/filepath"
-	"strings"
-
 	"pichub/app/facades"
+	"pichub/app/http/dto"
 	"pichub/app/http/response"
 	"pichub/app/models"
 	"pichub/app/utils"
+	"strconv"
+	"strings"
 
 	"github.com/goravel/framework/contracts/http"
 	"github.com/goravel/framework/support/carbon"
-	"github.com/goravel/framework/validation"
 )
 
 type PictureController struct {
@@ -25,27 +25,80 @@ func NewPictureController() *PictureController {
 	}
 }
 
-// 查看图片列表
+// @Title 获取图片列表
+//
+// @Description 获取当前用户上传的图列表
+//
+// @Param page query uint true "页数" "1"
+//
+// @Param limit query uint true "每页显示数" "100"
+//
+// @Param sort_by query string true "排序字段" "name"
+//
+// @Param sort_order query string true "排序方式" "asc"
+//
+// @Param starred query bool false "是否已收藏" "true"
+//
+// @Param folder_id query uint false "目录ID，会获取到此目录ID及其所有下级目录的全部图片" "1"
+//
+// @Param within_days query uint false "查看最近几天添加的图片" "7"
+//
+// @Param search query string false "关键字搜索" "证件照"
+//
+// @Param tag_ids query slice false "标签ID" "[1,2]"
+//
+// @Success 200 object dto.OkResponse[PictureIndexResponseData] "成功响应"
+//
+// @Failure 400 object dto.BadRequestResponse "参数错误"
+//
+// @Failure 401 object dto.UnauthorizedResponse "鉴权失败"
+//
+// @Failure 500 object dto.InternalServerErrorResponse "服务端错误"
+//
+// @Resource 图片
+//
+// @Route /pictures [GET]
 func (r *PictureController) Index(ctx http.Context) http.Response {
-	// 排序
-	sortBy := ctx.Request().Query("sort_by", "date")
-	sortOrder := ctx.Request().Query("sort_order", "desc")
+	validator, err := ctx.Request().Validate(map[string]any{
+		"page":        "required|uint|min:1",
+		"limit":       "required|uint|min:10",
+		"sort_by":     "required|in:name,size,date",
+		"sort_order":  "required|in:asc,desc",
+		"starred":     "bool",
+		"folder_id":   "uint",
+		"within_days": "uint",
+		"search":      "string",
+		"tag_ids":     "string",
+	})
+	if err != nil {
+		return response.InternalServerError(ctx, "参数验证出错", "E1", err)
+	}
+
+	if validator.Fails() {
+		return response.BadRequest(ctx, "参数错误", validator.Errors().All())
+	}
+
+	var req dto.PictureIndexRequest
+	if err := validator.Bind(&req); err != nil {
+		return response.InternalServerError(ctx, "参数验证出错", "E2", err)
+	}
+
 	var orderClause string
-	switch sortBy {
+	switch req.SortBy {
 	case "name":
-		if sortOrder == "asc" {
+		if req.SortOrder == "asc" {
 			orderClause = "title ASC"
 		} else {
 			orderClause = "title DESC"
 		}
 	case "size":
-		if sortOrder == "asc" {
+		if req.SortOrder == "asc" {
 			orderClause = "size ASC"
 		} else {
 			orderClause = "size DESC"
 		}
 	default: // date
-		if sortOrder == "asc" {
+		if req.SortOrder == "asc" {
 			orderClause = "created_at ASC"
 		} else {
 			orderClause = "created_at DESC"
@@ -78,92 +131,73 @@ func (r *PictureController) Index(ctx http.Context) http.Response {
 	}
 
 	// 按标签筛选
-	if raw := ctx.Request().Query("tag_ids", ""); raw != "" {
-		var tagIds []uint
-		for _, s := range strings.Split(raw, ",") {
-			var id uint
-			if _, err := fmt.Sscanf(strings.TrimSpace(s), "%d", &id); err == nil && id > 0 {
-				tagIds = append(tagIds, id)
+	if len(req.TagIDs) > 0 {
+		var tagIDs []uint
+		if req.TagIDs != "" {
+			for s := range strings.SplitSeq(req.TagIDs, ",") {
+				id, err := strconv.ParseUint(strings.TrimSpace(s), 10, 0)
+				if err != nil || id == 0 {
+					continue
+				}
+				tagIDs = append(tagIDs, uint(id))
 			}
 		}
-		if len(tagIds) > 0 {
-			query = query.Where("id IN (SELECT picture_id FROM picture_tag WHERE tag_id IN ?)", tagIds)
+		if len(tagIDs) > 0 {
+			query = query.Where("id IN (SELECT picture_id FROM picture_tag WHERE tag_id IN ?)", tagIDs)
 		}
 	}
 
-	// 分页
-	page := ctx.Request().QueryInt("page", 1)
-	perPage := ctx.Request().QueryInt("per_page", 100)
-	if page < 1 {
-		page = 1
-	}
-	if perPage < 1 || perPage > 500 {
-		perPage = 100
-	}
-
-	// 总数
-	total, _ := query.Model(&models.Picture{}).Count()
-
 	var pictures []models.Picture
-	if err := query.With("Tags").Offset((page - 1) * perPage).Limit(perPage).Find(&pictures); err != nil {
+	var total int64
+	if err := query.With("Tags").Paginate(int(req.Page), int(req.Limit), &pictures, &total); err != nil {
 		return response.InternalServerError(ctx, "获取图片列表失败", "E1", err)
 	}
 
-	type item struct {
-		ID         uint     `json:"id"`
-		FileUrl    string   `json:"fileUrl"`
-		ThumbUrl   string   `json:"thumbUrl"`
-		Title      string   `json:"title"`
-		Size       uint     `json:"size"`
-		Date       string   `json:"date"`
-		Type       uint8    `json:"type"`
-		TypeName   string   `json:"typeName"`
-		Starred    bool     `json:"starred"`
-		FolderId   uint     `json:"folderId"`
-		FolderName string   `json:"folderName"`
-		Tags       []string `json:"tags"`
-	}
-
-	// 收集所有目录名
-	folderNames := map[uint]string{}
-	var allFolders []models.Folder
-	if err := facades.Orm().Query().Find(&allFolders); err == nil {
-		for _, f := range allFolders {
-			folderNames[f.ID] = f.Name
-		}
-	}
-
-	items := make([]item, 0, len(pictures))
+	items := make([]dto.PictureIndexItem, 0, len(pictures))
 	for _, p := range pictures {
 		tagNames := make([]string, len(p.Tags))
 		for i, t := range p.Tags {
 			tagNames[i] = t.Name
 		}
-		items = append(items, item{
-			ID:         p.ID,
-			FileUrl:    fmt.Sprintf("/app/pichub/api/pictures/%d/file", p.ID),
-			ThumbUrl:   fmt.Sprintf("/app/pichub/api/pictures/%d/thumbnail", p.ID),
-			Title:      p.Title,
-			Size:       p.Size,
-			Date:       p.Date.String(),
-			Type:       uint8(p.Type),
-			TypeName:   p.Type.String(),
-			Starred:    p.Starred,
-			FolderId:   p.FolderId,
-			FolderName: folderNames[p.FolderId],
-			Tags:       tagNames,
+
+		items = append(items, dto.PictureIndexItem{
+			ID:       p.ID,
+			FileUrl:  fmt.Sprintf("/app/pichub/api/pictures/%d/file", p.ID),
+			ThumbUrl: fmt.Sprintf("/app/pichub/api/pictures/%d/thumbnail", p.ID),
+			Title:    p.Title,
+			Size:     p.Size,
+			Date:     p.Date.String(),
+			Type:     uint8(p.Type),
+			Starred:  p.Starred,
+			FolderID: p.FolderID,
+			Tags:     tagNames,
 		})
 	}
 
-	return response.Ok(ctx, "获取成功", http.Json{
-		"items":    items,
-		"total":    total,
-		"page":     page,
-		"per_page": perPage,
+	return response.Ok(ctx, "获取成功", dto.PictureIndexResponseData{
+		Total: total,
+		Items: items,
+		Page:  req.Page,
 	})
 }
 
-// 查看图片原文件
+// @Title 获取图片
+//
+// @Description 获取图片
+//
+// @Param id path int true "图片ID" "1"
+//
+// @Success 200 string string "图片二进制"
+//
+// @Failure 400 object dto.BadRequestResponse "参数错误"
+//
+// @Failure 401 object dto.UnauthorizedResponse "鉴权失败"
+//
+// @Failure 500 object dto.InternalServerErrorResponse "服务端错误"
+//
+// @Resource 图片
+//
+// @Route /pictures/{id}/file [GET]
 func (r *PictureController) File(ctx http.Context) http.Response {
 	id := ctx.Request().RouteInt("id")
 	var picture models.Picture
@@ -175,7 +209,23 @@ func (r *PictureController) File(ctx http.Context) http.Response {
 	return ctx.Response().File(path)
 }
 
-// 查看图片缩略图
+// @Title 获取缩略图
+//
+// @Description 获取缩略图
+//
+// @Param id path int true "缩略图ID" "1"
+//
+// @Success 200 string string "缩略图二进制"
+//
+// @Failure 400 object dto.BadRequestResponse "参数错误"
+//
+// @Failure 401 object dto.UnauthorizedResponse "鉴权失败"
+//
+// @Failure 500 object dto.InternalServerErrorResponse "服务端错误"
+//
+// @Resource 图片
+//
+// @Route /pictures/{id}/thumbnail [GET]
 func (r *PictureController) Thumbnail(ctx http.Context) http.Response {
 	id := ctx.Request().RouteInt("id")
 	var picture models.Picture
@@ -191,236 +241,49 @@ func (r *PictureController) Thumbnail(ctx http.Context) http.Response {
 	return ctx.Response().File(disk.Path(target))
 }
 
-// 切换收藏状态
-func (r *PictureController) ToggleStar(ctx http.Context) http.Response {
-	id := ctx.Request().RouteInt("id")
-	var picture models.Picture
-	if err := facades.Orm().Query().Where("id", id).First(&picture); err != nil {
-		return response.NotFound(ctx, "图片不存在")
-	}
-
-	picture.Starred = !picture.Starred
-	if _, err := facades.Orm().Query().Model(&models.Picture{}).Where("id", id).Update("starred", picture.Starred); err != nil {
-		return response.InternalServerError(ctx, "操作失败", "E1", err)
-	}
-
-	return response.Ok(ctx, "操作成功", http.Json{"starred": picture.Starred})
-}
-
-// Update 编辑图片信息
-func (r *PictureController) Update(ctx http.Context) http.Response {
-	id := ctx.Request().RouteInt("id")
-	var picture models.Picture
-	if err := facades.Orm().Query().Where("id", id).First(&picture); err != nil {
-		return response.NotFound(ctx, "图片不存在")
-	}
-
-	validator, err := ctx.Request().Validate(map[string]string{
-		"title":     "required|string|max_len:100",
-		"folder_id": "required|uint",
-		"tag_ids":   "array",
-	}, validation.Filters(map[string]string{
-		"folder_id": "uint",
-	}))
+// @Title 添加图片
+//
+// @Description 添加图片
+//
+// @Param image form string true "上传的图片"
+//
+// @Param title form string true "图片标题" "证件照"
+//
+// @Param folder_id form uint true "所属文件夹ID" "1"
+//
+// @Param tag_ids form string false "关联的标签ID" "[1,2]"
+//
+// @Success 200 object dto.OkResponse[interface{}] "成功响应"
+//
+// @Failure 400 object dto.BadRequestResponse "参数错误"
+//
+// @Failure 401 object dto.UnauthorizedResponse "鉴权失败"
+//
+// @Failure 500 object dto.InternalServerErrorResponse "服务端错误"
+//
+// @Resource 图片
+//
+// @Route /pictures [POST]
+func (r *PictureController) Store(ctx http.Context) http.Response {
+	validator, err := ctx.Request().Validate(map[string]any{
+		"image":     "required|file|mimetypes:image/jpeg,image/png,image/gif,image/webp,image/bmp",
+		"title":     "required|string|max:100",
+		"folder_id": "required|uint|min:1",
+		"tag_ids":   "string",
+	})
 	if err != nil {
-		return response.InternalServerError(ctx, "验证器创建失败", "E1", err)
+		return response.InternalServerError(ctx, "参数验证出错", "E1", err)
 	}
+
 	if validator.Fails() {
 		return response.BadRequest(ctx, "参数错误", validator.Errors().All())
 	}
 
-	var params struct {
-		Title    string `json:"title" form:"title"`
-		FolderId uint   `json:"folder_id" form:"folder_id"`
-		TagIds   []uint `json:"tag_ids" form:"tag_ids"`
-	}
-	if err := validator.Bind(&params); err != nil {
-		return response.InternalServerError(ctx, "参数绑定失败", "E2", err)
+	var req dto.PictureStoreRequest
+	if err := validator.Bind(&req); err != nil {
+		return response.InternalServerError(ctx, "参数验证出错", "E2", err)
 	}
 
-	picture.Title = params.Title
-	picture.FolderId = params.FolderId
-
-	if _, err := facades.Orm().Query().Model(&picture).Where("id", id).Update(picture); err != nil {
-		return response.InternalServerError(ctx, "更新失败", "E1", err)
-	}
-
-	// 同步标签
-	var tags []models.Tag
-	if err := facades.Orm().Query().Where("id", params.TagIds).Find(&tags); err == nil {
-		_ = facades.Orm().Query().Model(&picture).Association("Tags").Replace(tags)
-	}
-
-	return response.Ok(ctx, "更新成功", nil)
-}
-
-// Destroy 删除图片（软删除，移入回收站）
-func (r *PictureController) Destroy(ctx http.Context) http.Response {
-	id := ctx.Request().RouteInt("id")
-	var picture models.Picture
-	if err := facades.Orm().Query().Where("id", id).First(&picture); err != nil {
-		return response.NotFound(ctx, "图片不存在")
-	}
-
-	if _, err := facades.Orm().Query().Where("id", id).Delete(&picture); err != nil {
-		return response.InternalServerError(ctx, "删除失败", "E1", err)
-	}
-
-	return response.Ok(ctx, "删除成功", nil)
-}
-
-// Trash 查看回收站中的图片
-func (r *PictureController) Trash(ctx http.Context) http.Response {
-	var pictures []models.Picture
-	if err := facades.Orm().Query().WithTrashed().Where("deleted_at IS NOT NULL").With("Tags").OrderByDesc("deleted_at").Find(&pictures); err != nil {
-		return response.InternalServerError(ctx, "获取回收站列表失败", "E1", err)
-	}
-
-	type item struct {
-		ID         uint     `json:"id"`
-		FileUrl    string   `json:"fileUrl"`
-		ThumbUrl   string   `json:"thumbUrl"`
-		Title      string   `json:"title"`
-		Size       uint     `json:"size"`
-		Date       string   `json:"date"`
-		Type       uint8    `json:"type"`
-		TypeName   string   `json:"typeName"`
-		Starred    bool     `json:"starred"`
-		FolderId   uint     `json:"folderId"`
-		FolderName string   `json:"folderName"`
-		Tags       []string `json:"tags"`
-		DeletedAt  string   `json:"deletedAt"`
-	}
-
-	folderNames := map[uint]string{}
-	var allFolders []models.Folder
-	if err := facades.Orm().Query().Find(&allFolders); err == nil {
-		for _, f := range allFolders {
-			folderNames[f.ID] = f.Name
-		}
-	}
-
-	items := make([]item, 0, len(pictures))
-	for _, p := range pictures {
-		deletedAt := ""
-		if p.DeletedAt.Valid {
-			deletedAt = p.DeletedAt.Time.Format("2006-01-02 15:04:05")
-		}
-		tagNames := make([]string, len(p.Tags))
-		for i, t := range p.Tags {
-			tagNames[i] = t.Name
-		}
-		items = append(items, item{
-			ID:         p.ID,
-			FileUrl:    fmt.Sprintf("/api/pictures/%d/file", p.ID),
-			ThumbUrl:   fmt.Sprintf("/api/pictures/%d/thumbnail", p.ID),
-			Title:      p.Title,
-			Size:       p.Size,
-			Date:       p.Date.String(),
-			Type:       uint8(p.Type),
-			TypeName:   p.Type.String(),
-			Starred:    p.Starred,
-			FolderId:   p.FolderId,
-			FolderName: folderNames[p.FolderId],
-			Tags:       tagNames,
-			DeletedAt:  deletedAt,
-		})
-	}
-
-	return response.Ok(ctx, "获取成功", items)
-}
-
-// Restore 从回收站恢复图片
-func (r *PictureController) Restore(ctx http.Context) http.Response {
-	id := ctx.Request().RouteInt("id")
-	var picture models.Picture
-	if err := facades.Orm().Query().WithTrashed().Where("id", id).First(&picture); err != nil {
-		return response.NotFound(ctx, "图片不存在")
-	}
-	if !picture.DeletedAt.Valid {
-		return response.BadRequest(ctx, "图片不在回收站中", nil)
-	}
-
-	if _, err := facades.Orm().Query().Model(&picture).WithTrashed().Restore(); err != nil {
-		return response.InternalServerError(ctx, "恢复失败", "E1", err)
-	}
-
-	return response.Ok(ctx, "恢复成功", nil)
-}
-
-// ForceDelete 彻底删除单张图片（含文件）
-func (r *PictureController) ForceDelete(ctx http.Context) http.Response {
-	id := ctx.Request().RouteInt("id")
-	var picture models.Picture
-	if err := facades.Orm().Query().WithTrashed().Where("id", id).First(&picture); err != nil {
-		return response.NotFound(ctx, "图片不存在")
-	}
-	if !picture.DeletedAt.Valid {
-		return response.BadRequest(ctx, "图片不在回收站中", nil)
-	}
-
-	// 删除文件
-	disk := facades.Storage().Disk("pictures")
-	if picture.Src != "" {
-		_ = disk.Delete(picture.Src)
-	}
-	if picture.ThumbnailSrc != "" && picture.ThumbnailSrc != picture.Src {
-		_ = disk.Delete(picture.ThumbnailSrc)
-	}
-
-	// 硬删除数据库记录
-	if _, err := facades.Orm().Query().WithTrashed().Where("id", id).ForceDelete(&picture); err != nil {
-		return response.InternalServerError(ctx, "彻底删除失败", "E1", err)
-	}
-
-	return response.Ok(ctx, "已彻底删除", nil)
-}
-
-// EmptyTrash 清空回收站
-func (r *PictureController) EmptyTrash(ctx http.Context) http.Response {
-	var pictures []models.Picture
-	if err := facades.Orm().Query().WithTrashed().Where("deleted_at IS NOT NULL").Find(&pictures); err != nil {
-		return response.InternalServerError(ctx, "获取回收站列表失败", "E1", err)
-	}
-
-	disk := facades.Storage().Disk("pictures")
-	ids := make([]any, 0, len(pictures))
-	for _, p := range pictures {
-		ids = append(ids, p.ID)
-		if p.Src != "" {
-			_ = disk.Delete(p.Src)
-		}
-		if p.ThumbnailSrc != "" && p.ThumbnailSrc != p.Src {
-			_ = disk.Delete(p.ThumbnailSrc)
-		}
-	}
-
-	if len(ids) > 0 {
-		if _, err := facades.Orm().Query().WithTrashed().WhereIn("id", ids).ForceDelete(&models.Picture{}); err != nil {
-			return response.InternalServerError(ctx, "清空回收站失败", "E1", err)
-		}
-	}
-
-	return response.Ok(ctx, "回收站已清空", http.Json{"count": len(ids)})
-}
-
-// Stats 统计数量
-func (r *PictureController) Stats(ctx http.Context) http.Response {
-	total, _ := facades.Orm().Query().Model(&models.Picture{}).Count()
-	starred, _ := facades.Orm().Query().Model(&models.Picture{}).Where("starred", true).Count()
-	recent, _ := facades.Orm().Query().Model(&models.Picture{}).Where("created_at > ?", carbon.Now().SubDays(7)).Count()
-	trash, _ := facades.Orm().Query().Model(&models.Picture{}).WithTrashed().Where("deleted_at IS NOT NULL").Count()
-
-	return response.Ok(ctx, "获取成功", http.Json{
-		"total":   total,
-		"starred": starred,
-		"recent":  recent,
-		"trash":   trash,
-	})
-}
-
-// 上传图片
-func (r *PictureController) Store(ctx http.Context) http.Response {
 	// 从请求中获取上传的图片文件
 	file, err := ctx.Request().File("image")
 	if err != nil {
@@ -429,37 +292,15 @@ func (r *PictureController) Store(ctx http.Context) http.Response {
 		return response.BadRequest(ctx, "请选择图片", nil)
 	}
 
-	// 校验表单字段
-	validator, err := ctx.Request().Validate(map[string]string{
-		"title":     "required|string|max_len:100",
-		"folder_id": "required|uint",
-	}, validation.Filters(map[string]string{
-		"parent_id": "uint",
-	}))
-	if err != nil {
-		return response.InternalServerError(ctx, "验证器创建失败", "E1", err)
-	}
-	if validator.Fails() {
-		return response.BadRequest(ctx, "参数错误", validator.Errors().All())
-	}
-
-	var params struct {
-		Title    string `json:"title" form:"title"`
-		FolderId uint   `json:"folder_id" form:"folder_id"`
-	}
-
-	if err := validator.Bind(&params); err != nil {
-		return response.InternalServerError(ctx, "验证器创建失败", "E1", err)
-	}
-
 	// 解析 tag_ids（逗号分隔）
-	var tagIds []uint
-	if raw := ctx.Request().Input("tag_ids"); raw != "" {
-		for _, s := range strings.Split(raw, ",") {
-			var id uint
-			if _, err := fmt.Sscanf(strings.TrimSpace(s), "%d", &id); err == nil && id > 0 {
-				tagIds = append(tagIds, id)
+	var tagIDs []uint
+	if req.TagIDs != "" {
+		for s := range strings.SplitSeq(req.TagIDs, ",") {
+			id, err := strconv.ParseUint(strings.TrimSpace(s), 10, 0)
+			if err != nil || id == 0 {
+				continue
 			}
+			tagIDs = append(tagIDs, uint(id))
 		}
 	}
 
@@ -514,12 +355,16 @@ func (r *PictureController) Store(ctx http.Context) http.Response {
 			return response.InternalServerError(ctx, "生成缩略图失败", "E1", err)
 		}
 
-		thumbName := nameWithoutExt + "_thumb.jpg"
 		if thumbData != nil {
-			if err := storage.Put(thumbName, string(thumbData)); err != nil {
+			if counter > 1 {
+				thumbPath = fmt.Sprintf("%s(%d)_thumb.jpg", nameWithoutExt, counter-1)
+			} else {
+				thumbPath = fmt.Sprintf("%s_thumb.jpg", nameWithoutExt)
+			}
+
+			if err := storage.Put(thumbPath, string(thumbData)); err != nil {
 				return response.InternalServerError(ctx, "保存缩略图失败", "E1", err)
 			}
-			thumbPath = thumbName
 		}
 	}
 
@@ -529,11 +374,14 @@ func (r *PictureController) Store(ctx http.Context) http.Response {
 		return response.BadRequest(ctx, "不支持的图片格式，仅支持 JPG/PNG/GIF/WebP/BMP", nil)
 	}
 
+	userID := ctx.Value(models.UserID).(uint)
+
 	// 保存图片记录到数据库
 	picture := models.Picture{
+		UserID:       userID,
 		Src:          savedPath,
-		Title:        params.Title,
-		FolderId:     params.FolderId,
+		Title:        req.Title,
+		FolderID:     req.FolderID,
 		Size:         uint(fileSize),
 		ThumbnailSrc: thumbPath,
 		Date:         carbon.Date{Carbon: carbon.Now()},
@@ -544,9 +392,9 @@ func (r *PictureController) Store(ctx http.Context) http.Response {
 	}
 
 	// 关联标签
-	if len(tagIds) > 0 {
+	if len(tagIDs) > 0 {
 		var tags []models.Tag
-		if err := facades.Orm().Query().Where("id", tagIds).Find(&tags); err == nil {
+		if err := facades.Orm().Query().Where("id", tagIDs).Find(&tags); err == nil {
 			_ = facades.Orm().Query().Model(&picture).Association("Tags").Append(tags)
 		}
 	}
@@ -557,12 +405,365 @@ func (r *PictureController) Store(ctx http.Context) http.Response {
 	})
 }
 
+// @Title 图片统计
+//
+// @Description 获取图片统计
+//
+// @Success 200 object dto.OkResponse[PictureStatsResponseData] "成功响应"
+//
+// @Failure 400 object dto.BadRequestResponse "参数错误"
+//
+// @Failure 401 object dto.UnauthorizedResponse "鉴权失败"
+//
+// @Failure 500 object dto.InternalServerErrorResponse "服务端错误"
+//
+// @Resource 图片
+//
+// @Route /pictures/stats [GET]
+func (r *PictureController) Stats(ctx http.Context) http.Response {
+	var total, starred, recent, trash int64
+	var err error
+
+	if total, err = facades.Orm().Query().Model(&models.Picture{}).Count(); err != nil {
+		return response.InternalServerError(ctx, "统计所有图片的总数失败", "E1", err)
+	}
+
+	if starred, err = facades.Orm().Query().Model(&models.Picture{}).
+		Where("starred", true).
+		Count(); err != nil {
+		return response.InternalServerError(ctx, "统计收藏图片的总数失败", "E1", err)
+	}
+
+	if recent, err = facades.Orm().Query().Model(&models.Picture{}).
+		Where("created_at > ?", carbon.Now().SubDays(7)).
+		Count(); err != nil {
+		return response.InternalServerError(ctx, "统计最近上传图片的总数失败", "E1", err)
+	}
+
+	if trash, err = facades.Orm().Query().Model(&models.Picture{}).
+		WithTrashed().
+		Where("deleted_at IS NOT NULL").
+		Count(); err != nil {
+		return response.InternalServerError(ctx, "统计回收站图片的总数失败", "E1", err)
+	}
+
+	return response.Ok(ctx, "获取成功", dto.PictureStatsResponseData{
+		Total:   total,
+		Starred: starred,
+		Recent:  recent,
+		Trash:   trash,
+	})
+}
+
+// @Title 获取回收站中的图片
+//
+// @Description 获取回收站中的图片
+//
+// @Success 200 object dto.OkPictureTrashItemResponse "成功响应"
+//
+// @Failure 400 object dto.BadRequestResponse "参数错误"
+//
+// @Failure 401 object dto.UnauthorizedResponse "鉴权失败"
+//
+// @Failure 500 object dto.InternalServerErrorResponse "服务端错误"
+//
+// @Resource 图片
+//
+// @Route /pictures/trash [GET]
+func (r *PictureController) Trash(ctx http.Context) http.Response {
+	var pictures []models.Picture
+	if err := facades.Orm().Query().WithTrashed().
+		Where("deleted_at IS NOT NULL").
+		With("Tags").
+		OrderByDesc("deleted_at").
+		Find(&pictures); err != nil {
+		return response.InternalServerError(ctx, "获取回收站列表失败", "E1", err)
+	}
+
+	items := make([]dto.PictureTrashItem, 0, len(pictures))
+	for _, p := range pictures {
+		tagNames := make([]string, len(p.Tags))
+		for i, t := range p.Tags {
+			tagNames[i] = t.Name
+		}
+
+		items = append(items, dto.PictureTrashItem{
+			PictureIndexItem: dto.PictureIndexItem{
+				ID:       p.ID,
+				FileUrl:  fmt.Sprintf("/app/pichub/api/pictures/%d/file", p.ID),
+				ThumbUrl: fmt.Sprintf("/app/pichub/api/pictures/%d/thumbnail", p.ID),
+				Title:    p.Title,
+				Size:     p.Size,
+				Date:     p.Date.String(),
+				Type:     uint8(p.Type),
+				Starred:  p.Starred,
+				FolderID: p.FolderID,
+				Tags:     tagNames,
+			},
+			DeletedAt: carbon.Date{Carbon: carbon.FromStdTime(p.DeletedAt.Time)},
+		})
+	}
+
+	return response.Ok(ctx, "获取成功", items)
+}
+
+// @Title 切换收藏状态
+//
+// @Description 切换收藏状态
+//
+// @Param id path int true "图片ID" "1"
+//
+// @Success 200 object dto.OkResponse[PictureToggleStarResponseData] "成功响应"
+//
+// @Failure 400 object dto.BadRequestResponse "参数错误"
+//
+// @Failure 401 object dto.UnauthorizedResponse "鉴权失败"
+//
+// @Failure 500 object dto.InternalServerErrorResponse "服务端错误"
+//
+// @Resource 图片
+//
+// @Route /pictures/{id}/star [PUT]
+func (r *PictureController) ToggleStar(ctx http.Context) http.Response {
+	id := ctx.Request().RouteInt("id")
+	var picture models.Picture
+	if err := facades.Orm().Query().Where("id", id).First(&picture); err != nil {
+		return response.NotFound(ctx, "图片不存在")
+	}
+
+	picture.Starred = !picture.Starred
+	if _, err := facades.Orm().Query().Model(&models.Picture{}).Where("id", id).Update("starred", picture.Starred); err != nil {
+		return response.InternalServerError(ctx, "操作失败", "E1", err)
+	}
+
+	return response.Ok(ctx, "操作成功", dto.PictureToggleStarResponseData{
+		Starred: picture.Starred,
+	})
+}
+
+// @Title 清空回收站图片
+//
+// @Description 清空回收站图片
+//
+// @Success 200 object dto.OkResponse[PictureDeleteTrashResponseData] "成功响应"
+//
+// @Failure 401 object dto.UnauthorizedResponse "鉴权失败"
+//
+// @Failure 500 object dto.InternalServerErrorResponse "服务端错误"
+//
+// @Resource 图片
+//
+// @Route /pictures/trash [DELETE]
+func (r *PictureController) EmptyTrash(ctx http.Context) http.Response {
+	var pictures []models.Picture
+	if err := facades.Orm().Query().WithTrashed().Where("deleted_at IS NOT NULL").Find(&pictures); err != nil {
+		return response.InternalServerError(ctx, "获取回收站列表失败", "E1", err)
+	}
+
+	disk := facades.Storage().Disk("pictures")
+	ids := make([]any, 0, len(pictures))
+	for _, p := range pictures {
+		ids = append(ids, p.ID)
+		if p.Src != "" {
+			_ = disk.Delete(p.Src)
+		}
+		if p.ThumbnailSrc != "" && p.ThumbnailSrc != p.Src {
+			_ = disk.Delete(p.ThumbnailSrc)
+		}
+	}
+
+	if len(ids) > 0 {
+		if _, err := facades.Orm().Query().WithTrashed().WhereIn("id", ids).ForceDelete(&models.Picture{}); err != nil {
+			return response.InternalServerError(ctx, "清空回收站失败", "E1", err)
+		}
+	}
+
+	return response.Ok(ctx, "回收站已清空", dto.PictureDeleteTrashResponseData{
+		Count: len(ids),
+	})
+}
+
+// @Title 删除图片
+//
+// @Description 删除图片
+//
+// @Param id path int true "图片ID" "1"
+//
+// @Success 200 object dto.OkResponse[interface{}] "成功响应"
+//
+// @Failure 401 object dto.UnauthorizedResponse "鉴权失败"
+//
+// @Failure 500 object dto.InternalServerErrorResponse "服务端错误"
+//
+// @Resource 图片
+//
+// @Route /pictures/{id} [DELETE]
+func (r *PictureController) Destroy(ctx http.Context) http.Response {
+	id := ctx.Request().RouteInt("id")
+	var picture models.Picture
+	if err := facades.Orm().Query().Where("id", id).First(&picture); err != nil {
+		return response.NotFound(ctx, "图片不存在")
+	}
+
+	if _, err := facades.Orm().Query().Where("id", id).Delete(&picture); err != nil {
+		return response.InternalServerError(ctx, "删除失败", "E1", err)
+	}
+
+	return response.Ok[any](ctx, "删除成功", http.Json{})
+}
+
+// @Title 彻底删除图片
+//
+// @Description 彻底删除图片
+//
+// @Param id path int true "图片ID" "1"
+//
+// @Success 200 object dto.OkResponse[interface{}] "成功响应"
+//
+// @Failure 401 object dto.UnauthorizedResponse "鉴权失败"
+//
+// @Failure 500 object dto.InternalServerErrorResponse "服务端错误"
+//
+// @Resource 图片
+//
+// @Route /pictures/{id}/force [DELETE]
+func (r *PictureController) ForceDelete(ctx http.Context) http.Response {
+	id := ctx.Request().RouteInt("id")
+	var picture models.Picture
+	if err := facades.Orm().Query().WithTrashed().Where("id", id).First(&picture); err != nil {
+		return response.NotFound(ctx, "图片不存在")
+	}
+	if !picture.DeletedAt.Valid {
+		return response.BadRequest(ctx, "图片不在回收站中", nil)
+	}
+
+	// 删除文件
+	disk := facades.Storage().Disk("pictures")
+	if picture.Src != "" {
+		_ = disk.Delete(picture.Src)
+	}
+	if picture.ThumbnailSrc != "" && picture.ThumbnailSrc != picture.Src {
+		_ = disk.Delete(picture.ThumbnailSrc)
+	}
+
+	// 硬删除数据库记录
+	if _, err := facades.Orm().Query().WithTrashed().Where("id", id).ForceDelete(&picture); err != nil {
+		return response.InternalServerError(ctx, "彻底删除失败", "E1", err)
+	}
+
+	return response.Ok[any](ctx, "已彻底删除", http.Json{})
+}
+
+// @Title 从回收站恢复图片
+//
+// @Description 从回收站恢复图片
+//
+// @Param id path int true "图片ID" "1"
+//
+// @Success 200 object dto.OkResponse[interface{}] "成功响应"
+//
+// @Failure 401 object dto.UnauthorizedResponse "鉴权失败"
+//
+// @Failure 500 object dto.InternalServerErrorResponse "服务端错误"
+//
+// @Resource 图片
+//
+// @Route /pictures/{id}/restore [PUT]
+func (r *PictureController) Restore(ctx http.Context) http.Response {
+	id := ctx.Request().RouteInt("id")
+	var picture models.Picture
+	if err := facades.Orm().Query().WithTrashed().Where("id", id).First(&picture); err != nil {
+		return response.NotFound(ctx, "图片不存在")
+	}
+	if !picture.DeletedAt.Valid {
+		return response.BadRequest(ctx, "图片不在回收站中", nil)
+	}
+
+	if _, err := facades.Orm().Query().Model(&picture).WithTrashed().Restore(); err != nil {
+		return response.InternalServerError(ctx, "恢复失败", "E1", err)
+	}
+
+	return response.Ok[any](ctx, "恢复成功", http.Json{})
+}
+
+// @Title 修改图片信息
+//
+// @Description 修改图片信息
+//
+// @Param id path int true "图片ID" "1"
+//
+// @Param picture body dto.PictureUpdateRequest true "修改图片信息的请求" "{\"title\":\"证件照\", \"folder_id\":\"1\", \"tag_ids\":[1,2]}"
+//
+// @Success 200 object dto.OkResponse[interface{}] "成功响应"
+//
+// @Failure 401 object dto.UnauthorizedResponse "鉴权失败"
+//
+// @Failure 500 object dto.InternalServerErrorResponse "服务端错误"
+//
+// @Resource 图片
+//
+// @Route /pictures/{id} [PUT]
+func (r *PictureController) Update(ctx http.Context) http.Response {
+	validator, err := ctx.Request().Validate(map[string]any{
+		"id":        "required|uint|min:1",
+		"title":     "required|string|max:100",
+		"folder_id": "required|uint|min:1",
+		"tag_ids":   "array",
+		"tag_ids.*": "uint",
+	})
+	if err != nil {
+		return response.InternalServerError(ctx, "参数验证出错", "E1", err)
+	}
+
+	if validator.Fails() {
+		return response.BadRequest(ctx, "参数错误", validator.Errors().All())
+	}
+
+	var req dto.PictureUpdateRequest
+	if err := validator.Bind(&req); err != nil {
+		return response.InternalServerError(ctx, "参数验证出错", "E2", err)
+	}
+
+	uid := ctx.Value(models.UserID)
+
+	var picture models.Picture
+	if err := facades.Orm().Query().Where("id", req.ID).
+		Where("user_id", uid).
+		First(&picture); err != nil {
+		return response.NotFound(ctx, "图片不存在")
+	}
+
+	picture.Title = req.Title
+	picture.FolderID = req.FolderID
+
+	if _, err := facades.Orm().Query().Model(&picture).
+		Where("id", req.ID).
+		Update(picture); err != nil {
+		return response.InternalServerError(ctx, "更新失败", "E1", err)
+	}
+
+	// 同步标签
+	if len(req.TagIDs) > 0 {
+		var tags []models.Tag
+		if err := facades.Orm().Query().Where("id", req.TagIDs).Find(&tags); err == nil {
+			// 这个replace有问题，换个方法
+			// _ = facades.Orm().Query().Model(&picture).Association("Tags").Replace(tags)
+			_ = facades.Orm().Query().Model(&picture).Association("Tags").Clear()
+			_ = facades.Orm().Query().Model(&picture).Association("Tags").Append(tags)
+		}
+	} else {
+		_ = facades.Orm().Query().Model(&picture).Association("Tags").Clear()
+	}
+
+	return response.Ok[any](ctx, "更新成功", http.Json{})
+}
+
 // collectDescendantIds 递归收集目录及其所有后代目录的 ID
 func collectDescendantIds(folders []models.Folder, parentId uint) []uint {
 	ids := []uint{parentId}
 	children := make(map[uint][]uint)
 	for _, f := range folders {
-		children[f.ParentId] = append(children[f.ParentId], f.ID)
+		children[f.ParentID] = append(children[f.ParentID], f.ID)
 	}
 
 	var walk func(pid uint)

@@ -1,15 +1,12 @@
 package models
 
-import (
-	"github.com/goravel/framework/database/orm"
-)
-
-// 目录
+// Folder 目录
 type Folder struct {
-	orm.Model
-
+	ID uint `gorm:"primaryKey" json:"id"`
+	// 所属用户ID
+	UserID uint `json:"user_id"`
 	// 父级目录
-	ParentId uint `form:"parent_id"`
+	ParentID uint `json:"parent_id" form:"parent_id"`
 	// 目录名
 	Name string
 }

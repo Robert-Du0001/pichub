@@ -55,7 +55,7 @@ func (r *SocketRouteRunner) Run() error {
 		return fmt.Errorf("failed to set permissions on socket file %s: %w", socketPath, err)
 	}
 
-	color.Green().Println("[HTTP] Listening on: " + str.Of(socketPath).Start("unix://").String())
+	color.Blue().Println("[HTTP] Listening on: " + str.Of(socketPath).Start("unix://").String())
 
 	return r.route.Listen(listener)
 }

@@ -14,6 +14,9 @@ interface ImageGridProps {
   fetchNextPage?: () => void;
   hasNextPage?: boolean;
   isFetchingNextPage?: boolean;
+  batchMode: boolean;
+  selectedIds: Set<number>;
+  onToggleSelect: (id: number) => void;
 }
 
 export function ImageGrid({
@@ -25,6 +28,9 @@ export function ImageGrid({
   fetchNextPage,
   hasNextPage,
   isFetchingNextPage,
+  batchMode,
+  selectedIds,
+  onToggleSelect,
 }: ImageGridProps) {
   const [fullscreenImg, setFullscreenImg] = useState<PictureResource | null>(
     null,
@@ -93,9 +99,12 @@ export function ImageGrid({
             <ImageCard
               image={img}
               viewMode={viewMode}
+              batchMode={batchMode}
               onZoom={() => setFullscreenImg(img)}
               folders={folders}
+              selected={selectedIds.has(img.id)}
               isTrash={isTrash}
+              onToggleSelect={onToggleSelect}
             />
           </div>
         ))}

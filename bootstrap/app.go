@@ -3,7 +3,6 @@ package bootstrap
 import (
 	contractsfoundation "github.com/goravel/framework/contracts/foundation"
 	"github.com/goravel/framework/foundation"
-
 	"pichub/app/facades"
 	"pichub/config"
 	"pichub/routes"
@@ -11,6 +10,7 @@ import (
 
 func Boot() contractsfoundation.Application {
 	return foundation.Setup().
+		WithJobs(Jobs).
 		WithMigrations(Migrations).
 		WithRouting(func() {
 			routes.Api()

@@ -21,6 +21,8 @@ func (r *M20260723092441CreateFoldersTable) Up() error {
 			table.BigInteger("user_id")
 			table.String("name")
 			table.BigInteger("parent_id")
+			table.String("path")
+			table.TinyInteger("scan_layout")
 
 			table.Foreign("user_id").References("id").On("users").CascadeOnDelete()
 		})

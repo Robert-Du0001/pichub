@@ -3,6 +3,7 @@ import {
   ChevronRight,
   Folder,
   FolderOpen,
+  FolderPlus,
   Loader2,
   Upload,
   X,
@@ -18,6 +19,7 @@ import { toast } from "sonner";
 import z from "zod";
 import type { FolderResource } from "@/types/folder";
 import type { TagResource } from "@/types/tag";
+import { CreateFolderDialog } from "@/components/dialogs/CreateFolderDialog";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
 
@@ -52,6 +54,7 @@ export function UploadDialog({
   const dropdownRef = useRef<HTMLDivElement>(null);
   const [selFolderId, setSelFolderId] = useState(defaultFolderId);
   const [selFolderName, setSelFolderName] = useState(defaultFolderName);
+  const [dialogOpen, setDialogOpen] = useState(false);
   const queryClient = useQueryClient();
 
   const { data: tags = [] } = useQuery({
@@ -75,6 +78,25 @@ export function UploadDialog({
     }
   }, [open, defaultFolderId, defaultFolderName]);
 
+  useEffect(() => {
+    if (!dropdownOpen) return;
+
+    const handleClickOutside = (e: MouseEvent) => {
+      if (
+        dropdownRef.current &&
+        !dropdownRef.current.contains(e.target as Node)
+      ) {
+        setDropdownOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, [dropdownOpen]);
+
   const mutation = useMutation({
     mutationFn: async () => {
       const formData = new FormData();
@@ -90,6 +112,7 @@ export function UploadDialog({
     onSuccess: () => {
       toast.success("上传成功");
       queryClient.invalidateQueries({ queryKey: ["pictures"] });
+      queryClient.invalidateQueries({ queryKey: ["folders"] });
       reset();
       onClose();
     },
@@ -259,83 +282,116 @@ export function UploadDialog({
           </button>
 
           {dropdownOpen && (
-            <div className="absolute left-0 right-0 top-full mt-1 bg-popover text-popover-foreground rounded-xl shadow-lg border border-border py-1.5 z-50 max-h-48 overflow-y-auto">
-              {(() => {
-                const map = new Map<number, any>();
-                const roots: any[] = [];
-                for (const f of folders) map.set(f.id, { ...f, children: [] });
-                for (const f of folders) {
-                  const node = map.get(f.id)!;
-                  if (f.parent_id && map.has(f.parent_id))
-                    map.get(f.parent_id)!.children.push(node);
-                  else roots.push(node);
-                }
+            <div className="absolute left-0 right-0 top-full mt-1 bg-popover text-popover-foreground rounded-xl shadow-lg border border-border z-50 overflow-hidden">
+              <div className="max-h-48 overflow-y-auto py-1.5">
+                {(() => {
+                  const map = new Map<number, any>();
+                  const roots: any[] = [];
 
-                function renderNodes(
-                  nodes: any[],
-                  depth: number,
-                ): React.ReactNode[] {
-                  return nodes.map((n) => (
-                    <div key={n.id}>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSelFolderId(n.id);
-                          setSelFolderName(n.name);
-                          if (n.children.length > 0) {
-                            setExpanded((prev) => {
-                              const next = new Set(prev);
-                              if (prev.has(n.id)) next.delete(n.id);
-                              else next.add(n.id);
-                              return next;
-                            });
-                          } else {
-                            setDropdownOpen(false);
-                          }
-                        }}
-                        className={`w-full flex items-center gap-2 px-3 py-1.5 text-sm transition-colors ${
-                          n.id === selFolderId
-                            ? "bg-primary/10 text-primary"
-                            : "text-foreground hover:bg-accent"
-                        }`}
-                        style={{ paddingLeft: `${12 + depth * 16}px` }}
-                      >
-                        {n.children.length > 0 ? (
-                          <ChevronRight
-                            size={12}
-                            className={`shrink-0 transition-transform ${expanded.has(n.id) ? "rotate-90" : ""}`}
-                          />
-                        ) : (
-                          <span className="w-3.5 shrink-0" />
-                        )}
-                        {n.children.length > 0 ? (
-                          expanded.has(n.id) ? (
-                            <FolderOpen
-                              size={14}
-                              className="shrink-0 text-primary/70"
+                  for (const f of folders) {
+                    map.set(f.id, { ...f, children: [] });
+                  }
+
+                  for (const f of folders) {
+                    const node = map.get(f.id)!;
+
+                    if (f.parent_id && map.has(f.parent_id)) {
+                      map.get(f.parent_id)!.children.push(node);
+                    } else {
+                      roots.push(node);
+                    }
+                  }
+
+                  function renderNodes(
+                    nodes: any[],
+                    depth: number,
+                  ): React.ReactNode[] {
+                    return nodes.map((n) => (
+                      <div key={n.id}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelFolderId(n.id);
+                            setSelFolderName(n.name);
+
+                            if (n.children.length > 0) {
+                              setExpanded((prev) => {
+                                const next = new Set(prev);
+
+                                if (prev.has(n.id)) {
+                                  next.delete(n.id);
+                                } else {
+                                  next.add(n.id);
+                                }
+
+                                return next;
+                              });
+                            } else {
+                              setDropdownOpen(false);
+                            }
+                          }}
+                          className={`w-full flex items-center gap-2 px-3 py-1.5 text-sm transition-colors ${
+                            n.id === selFolderId
+                              ? "bg-primary/10 text-primary"
+                              : "text-foreground hover:bg-accent"
+                          }`}
+                          style={{ paddingLeft: `${12 + depth * 16}px` }}
+                        >
+                          {n.children.length > 0 ? (
+                            <ChevronRight
+                              size={12}
+                              className={`shrink-0 transition-transform ${
+                                expanded.has(n.id) ? "rotate-90" : ""
+                              }`}
                             />
+                          ) : (
+                            <span className="w-3.5 shrink-0" />
+                          )}
+
+                          {n.children.length > 0 ? (
+                            expanded.has(n.id) ? (
+                              <FolderOpen
+                                size={14}
+                                className="shrink-0 text-primary/70"
+                              />
+                            ) : (
+                              <Folder
+                                size={14}
+                                className="shrink-0 text-muted-foreground/60"
+                              />
+                            )
                           ) : (
                             <Folder
                               size={14}
                               className="shrink-0 text-muted-foreground/60"
                             />
-                          )
-                        ) : (
-                          <Folder
-                            size={14}
-                            className="shrink-0 text-muted-foreground/60"
-                          />
-                        )}
-                        <span className="truncate">{n.name}</span>
-                      </button>
-                      {expanded.has(n.id) &&
-                        n.children.length > 0 &&
-                        renderNodes(n.children, depth + 1)}
-                    </div>
-                  ));
-                }
-                return renderNodes(roots, 0);
-              })()}
+                          )}
+
+                          <span className="truncate">{n.name}</span>
+                        </button>
+
+                        {expanded.has(n.id) &&
+                          n.children.length > 0 &&
+                          renderNodes(n.children, depth + 1)}
+                      </div>
+                    ));
+                  }
+
+                  return renderNodes(roots, 0);
+                })()}
+              </div>
+
+              {/* 底部创建目录按钮 */}
+              <div className="border-t border-border p-1.5 bg-popover">
+                <button
+                  onClick={() => setDialogOpen(true)}
+                  type="button"
+                  className="w-full flex items-center gap-2 px-3 py-1.5 rounded-md text-sm text-muted-foreground hover:text-primary hover:bg-accent transition-colors"
+                >
+                  <FolderPlus size={14} className="text-muted-foreground" />
+                  <span>创建目录</span>
+                </button>
+              </div>
             </div>
           )}
           {errors.folderId && (
@@ -398,6 +454,19 @@ export function UploadDialog({
           </button>
         </div>
       </div>
+
+      {/* 创建目录弹框 */}
+      <CreateFolderDialog
+        open={dialogOpen}
+        onClose={() => setDialogOpen(false)}
+        parentId={0}
+        parentName={"根目录"}
+        folders={folders}
+        onCreated={(folder) => {
+          setSelFolderId(folder.id);
+          setSelFolderName(folder.name);
+        }}
+      />
     </div>
   );
 }

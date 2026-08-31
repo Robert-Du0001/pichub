@@ -19,6 +19,7 @@ func (r *M20260723064710CreateUsersTable) Up() error {
 		return facades.Schema().Create("users", func(table schema.Blueprint) {
 			table.ID()
 			table.String("fn_id")
+			table.Jsonb("config").Nullable()
 			table.TimestampsTz()
 
 			table.Unique("fn_id")

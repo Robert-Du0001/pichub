@@ -1,18 +1,23 @@
 {
-    "data-share":
-    {
-        "shares":
-        [
-            {
-                "name": "pichub",
-                "permission":
-                {
-                    "rw":
-                    [
-                        "pichub"
-                    ]
-                }
-            }
-        ]
-    }
+  "data-share":
+  {
+    "shares":
+    [
+      {
+        "name": "pichub",
+        "permission":
+        {
+          "rw":
+          [
+            "pichub"
+          ]
+        }
+      }
+    ]
+  },
+  "api-scope": [
+    "trim.file.userAccess",
+    "trim.file.userAcl",
+    "trim.file.path"
+  ]
 }

@@ -3,7 +3,7 @@ import { ChevronRight, Folder, FolderOpen, Loader2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import z from "zod";
-import type { FolderResource } from "@/types/folder";
+import type { FolderResource, FolderStoreResponseData } from "@/types/folder";
 import { api } from "@/lib/api";
 
 interface Props {
@@ -12,6 +12,8 @@ interface Props {
   parentId: number;
   parentName: string;
   folders: FolderResource[];
+  /** 创建成功后回调，用于父级自动选中新目录 */
+  onCreated?: (folder: FolderStoreResponseData) => void;
 }
 
 const schema = z.object({
@@ -25,6 +27,7 @@ export function CreateFolderDialog({
   parentId: defaultParentId,
   parentName: defaultParentName,
   folders,
+  onCreated,
 }: Props) {
   const [name, setName] = useState("");
   const [error, setError] = useState("");
@@ -51,14 +54,15 @@ export function CreateFolderDialog({
 
   const mutation = useMutation({
     mutationFn: async (folderName: string) => {
-      return await api.post<{}>("/folders", {
+      return await api.post<FolderStoreResponseData>("/folders", {
         name: folderName,
         parent_id: selParentId || undefined,
       });
     },
-    onSuccess: ({ msg }) => {
+    onSuccess: ({ msg, data }) => {
       toast.success(msg);
       queryClient.invalidateQueries({ queryKey: ["folders"] });
+      onCreated?.(data);
       reset();
       onClose();
     },

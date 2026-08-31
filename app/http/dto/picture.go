@@ -96,3 +96,19 @@ type PictureUpdateRequest struct {
 	FolderID uint   `json:"folder_id" form:"folder_id" type:"integer" required:"true" title:"所属文件夹ID" example:"1" minimum:"1"`
 	TagIDs   []uint `json:"tag_ids" form:"tag_ids" type:"array" title:"图片标签ID" example:"[1,2]"`
 }
+
+// @Description 批量操作图片的请求参数
+type PictureBatchRequest struct {
+	IDs []uint `json:"ids" form:"ids" type:"array" required:"true" title:"图片ID列表" description:"要批量操作的图片ID" example:"[1,2,3]" minItems:"1"`
+}
+
+// @Description 批量移动图片的请求参数
+type PictureBatchMoveRequest struct {
+	IDs      []uint `json:"ids" form:"ids" type:"array" required:"true" title:"图片ID列表" description:"要移动的图片ID" example:"[1,2,3]" minItems:"1"`
+	FolderID uint   `json:"folder_id" form:"folder_id" type:"integer" required:"true" title:"目标目录ID" example:"5" minimum:"1"`
+}
+
+// @Description 批量操作成功的响应数据
+type PictureBatchResponseData struct {
+	Count int `json:"count" type:"integer" required:"true" title:"操作成功的图片数量" example:"3"`
+}

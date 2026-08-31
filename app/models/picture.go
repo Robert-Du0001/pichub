@@ -15,6 +15,7 @@ const (
 	PictureTypeGIF
 	PictureTypeWebP
 	PictureTypeBMP
+	PictureTypeSVG
 )
 
 // Extensions 返回该类型对应的文件扩展名列表
@@ -30,6 +31,8 @@ func (t PictureType) Extensions() []string {
 		return []string{".webp"}
 	case PictureTypeBMP:
 		return []string{".bmp"}
+	case PictureTypeSVG:
+		return []string{".svg"}
 	default:
 		return nil
 	}
@@ -48,6 +51,8 @@ func (t PictureType) String() string {
 		return "WebP"
 	case PictureTypeBMP:
 		return "BMP"
+	case PictureTypeSVG:
+		return "SVG"
 	default:
 		return "未知"
 	}
@@ -66,6 +71,8 @@ func PictureTypeFromExt(ext string) PictureType {
 		return PictureTypeWebP
 	case ".bmp":
 		return PictureTypeBMP
+	case ".svg":
+		return PictureTypeSVG
 	default:
 		return 0
 	}

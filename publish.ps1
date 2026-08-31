@@ -4,7 +4,7 @@ Write-Host "🚀 开始构建 PicHub (图库) 极简一体化流水线" -Foregro
 Write-Host "=============================================" -ForegroundColor Cyan
 
 # 1. 前端打包
-Write-Host "`n[1/5] 📦 正在编译 Vue 前端代码..." -ForegroundColor Yellow
+Write-Host "`n[1/5] 📦 正在编译 React 前端代码..." -ForegroundColor Yellow
 pnpm run build
 if ($LASTEXITCODE -ne 0) {
     Write-Host "❌ 前端打包失败，终止后续流程！" -ForegroundColor Red

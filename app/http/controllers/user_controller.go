@@ -1,10 +1,12 @@
 package controllers
 
 import (
+	"strconv"
+
+	"pichub/app/facades"
 	"pichub/app/http/dto"
 	"pichub/app/http/response"
 	"pichub/app/models"
-	"strconv"
 
 	"github.com/goravel/framework/contracts/http"
 )
@@ -36,6 +38,12 @@ func (r *UserController) Show(ctx http.Context) http.Response {
 		return response.InternalServerError(ctx, "转换userID失败", "E1", err)
 	}
 	userID := uint(val)
+
+	var user models.User
+
+	if err := facades.Orm().Query().Where("fn_id", userID).First(&user); err != nil {
+		return response.InternalServerError(ctx, "检索数据失败", "E1", err)
+	}
 
 	return response.Ok(ctx, "获取成功", dto.UserShowResponseData{
 		UserID:   userID,

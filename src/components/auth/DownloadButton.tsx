@@ -1,6 +1,7 @@
 import { Download } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { API_BASE, api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 interface DownloadButtonProps {
@@ -22,19 +23,10 @@ export function DownloadButton({
     try {
       setLoading(true);
 
-      const headers: Record<string, string> = {
-        ...(import.meta.env.DEV ? { "X-Trim-Userid": "1000" } : {}),
-      };
+      // url 可能是带 API_BASE 前缀的完整地址，去掉后再传给 api.download
+      const path = url.startsWith(API_BASE) ? url.slice(API_BASE.length) : url;
+      const blob = await api.download(path, undefined, "GET");
 
-      const response = await fetch(url, {
-        headers,
-      });
-
-      if (!response.ok) {
-        throw new Error(`Download failed: ${response.status}`);
-      }
-
-      const blob = await response.blob();
       const objectUrl = URL.createObjectURL(blob);
 
       const link = document.createElement("a");

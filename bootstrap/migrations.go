@@ -1,9 +1,9 @@
 package bootstrap
 
 import (
-	"github.com/goravel/framework/contracts/database/schema"
-
 	"pichub/database/migrations"
+
+	"github.com/goravel/framework/contracts/database/schema"
 )
 
 func Migrations() []schema.Migration {
@@ -13,5 +13,7 @@ func Migrations() []schema.Migration {
 		&migrations.M20260727165207CreatePicturesTable{},
 		&migrations.M20260727165544CreateTagsTable{},
 		&migrations.M20260727165625CreatePictureTagTable{},
+		&migrations.M20210101000001CreateJobsTable{},
+		&migrations.M20260829120000CreateNotificationsTable{},
 	}
 }

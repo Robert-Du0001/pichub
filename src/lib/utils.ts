@@ -13,6 +13,16 @@ export function formatSize(bytes: number): string {
   return mb.toFixed(1) + " MB";
 }
 
+/** 是否为移动端视口（< 1024px，对应 Tailwind 的 lg 断点） */
+export function isMobile(): boolean {
+  return typeof window !== "undefined" && window.innerWidth < 1024;
+}
+
+/** 是否为桌面端视口（>= 1024px，对应 Tailwind 的 lg 断点） */
+export function isDesktop(): boolean {
+  return typeof window !== "undefined" && window.innerWidth >= 1024;
+}
+
 /**
  * 获取类型值
  * @param type 类型枚举值
@@ -30,6 +40,8 @@ export function getTypeName(type: number): string {
       return "WebP";
     case 5:
       return "BMP";
+    case 6:
+      return "SVG";
     default:
       return "未知";
   }

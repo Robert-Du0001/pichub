@@ -6,6 +6,7 @@ import {
   Trash2,
   Undo2,
   ZoomIn,
+  Check,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -21,17 +22,23 @@ import { formatSize, getTypeName } from "@/lib/utils";
 interface ImageGridProps {
   image: PictureResource;
   viewMode: "grid" | "list";
+  batchMode: boolean;
   onZoom: () => void;
   folders: FolderResource[];
   isTrash?: boolean;
+  selected: boolean;
+  onToggleSelect: (id: number) => void;
 }
 
 export function ImageCard({
   image,
   viewMode,
+  batchMode,
   onZoom,
   folders,
+  selected,
   isTrash,
+  onToggleSelect,
 }: ImageGridProps) {
   const [starred, setStarred] = useState(image.starred);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -39,10 +46,33 @@ export function ImageCard({
   const menuRef = useRef<HTMLDivElement>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [forceConfirmOpen, setForceConfirmOpen] = useState(false);
-  const [selected, setSelected] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
   const fallbackSrc = image.thumb_url || image.file_url;
   const queryClient = useQueryClient();
+
+  const Checkbox = ({
+    variant = "image",
+    className = "",
+  }: {
+    variant?: "image" | "card";
+    className?: string;
+  }) => (
+    <button
+      onClick={(e) => {
+        e.stopPropagation();
+        onToggleSelect(image.id);
+      }}
+      className={`w-5 h-5 rounded-md border-2 flex items-center justify-center transition-all shrink-0 ${
+        selected
+          ? "bg-primary border-primary"
+          : variant === "image"
+            ? "border-white/80 bg-black/20 backdrop-blur-sm hover:border-white"
+            : "border-border bg-transparent hover:border-primary"
+      } ${className}`}
+    >
+      {selected && <Check size={12} className="text-white" strokeWidth={3} />}
+    </button>
+  );
 
   // 点击菜单外部时关闭
   useEffect(() => {
@@ -85,17 +115,17 @@ export function ImageCard({
 
   const handleDelete = () => setConfirmOpen(true);
 
-  // 点击卡片外部取消选中
+  // 点击卡片外部取消选中（非批量模式下）
   useEffect(() => {
-    if (!selected) return;
+    if (!selected || batchMode) return;
     const handler = (e: MouseEvent) => {
       if (cardRef.current && !cardRef.current.contains(e.target as Node)) {
-        setSelected(false);
+        onToggleSelect(image.id);
       }
     };
     document.addEventListener("mousedown", handler);
     return () => document.removeEventListener("mousedown", handler);
-  }, [selected]);
+  }, [selected, batchMode, image.id, onToggleSelect]);
 
   const restoreMutation = useMutation({
     mutationFn: async () => {
@@ -125,6 +155,11 @@ export function ImageCard({
         className="flex items-center gap-3 sm:gap-4 px-3 sm:px-4 py-3 bg-card rounded-xl border border-border hover:border-primary/30 hover:shadow-sm transition-all group"
         onMouseLeave={() => setMenuOpen(false)}
       >
+        {batchMode && (
+          <div className="shrink-0">
+            <Checkbox variant="card" />
+          </div>
+        )}
         <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-lg overflow-hidden shrink-0 bg-muted">
           <AuthImage
             src={fallbackSrc}
@@ -155,7 +190,13 @@ export function ImageCard({
             ))}
           </div>
         </div>
-        <div className="flex items-center gap-1 sm:gap-2 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity ml-1 shrink-0">
+        <div
+          className={`flex items-center gap-1 sm:gap-2 ml-1 shrink-0 ${
+            batchMode
+              ? "hidden"
+              : "sm:opacity-0 sm:group-hover:opacity-100 transition-opacity"
+          }`}
+        >
           {isTrash ? (
             <>
               <button
@@ -256,7 +297,7 @@ export function ImageCard({
     <>
       <div
         ref={cardRef}
-        onClick={() => setSelected(!selected)}
+        onClick={() => onToggleSelect(image.id)}
         className={`group/card relative rounded-xl overflow-hidden bg-card border transition-all duration-200 cursor-pointer ${selected ? "border-primary/50 shadow-lg" : "border-border hover:border-primary/30 hover:shadow-lg"}`}
         tabIndex={0}
       >
@@ -271,11 +312,10 @@ export function ImageCard({
             alt={image.title}
             className="relative w-full h-full object-contain transition-transform duration-300 group-hover/card:scale-105"
           />
-          {!isTrash && (
+          {!isTrash && !batchMode && (
             <button
               onClick={(e) => {
                 e.stopPropagation();
-                setSelected(false);
                 starMutation.mutate();
               }}
               className={`absolute top-2 right-2 z-10 p-1.5 rounded-lg backdrop-blur-sm ${
@@ -289,9 +329,14 @@ export function ImageCard({
               <Star size={14} fill={starred ? "currentColor" : "none"} />
             </button>
           )}
+
           <div
             className={`absolute inset-0 items-center justify-center transition-opacity duration-200 ${
-              selected ? "flex" : "hidden group-hover/card:flex"
+              batchMode
+                ? "hidden"
+                : selected
+                  ? "flex"
+                  : "hidden group-hover/card:flex"
             }`}
           >
             <button
@@ -303,6 +348,15 @@ export function ImageCard({
             >
               <ZoomIn size={16} />
             </button>
+          </div>
+
+          {/* Top-left checkbox — always in batch mode, hover in normal mode */}
+          <div
+            className={`absolute top-2.5 left-2.5 z-10 ${
+              batchMode ? "block" : "hidden"
+            }`}
+          >
+            <Checkbox />
           </div>
         </div>
         <div className="px-3 py-2.5">
@@ -317,20 +371,24 @@ export function ImageCard({
               {getTypeName(image.type)}
             </span>
           </div>
-          <div className="flex items-center justify-between mt-1.5">
-            <div className="flex gap-1 flex-wrap">
+          <div className="flex items-center justify-between gap-1 mt-1.5 h-6 overflow-hidden">
+            <div className="flex gap-1 flex-wrap overflow-hidden">
               {image.tags.map((tag) => (
                 <span
                   key={tag}
-                  className="text-xs px-1.5 py-0.5 rounded-full bg-secondary text-secondary-foreground"
+                  className="text-xs px-1.5 py-0.5 rounded-full bg-secondary text-secondary-foreground whitespace-nowrap"
                 >
                   {tag}
                 </span>
               ))}
             </div>
             <div
-              className={`items-center gap-1 ${
-                selected ? "flex" : "hidden group-hover/card:flex"
+              className={`items-center gap-1 shrink-0 ${
+                batchMode
+                  ? "hidden"
+                  : selected
+                    ? "flex"
+                    : "hidden group-hover/card:flex"
               }`}
             >
               {isTrash ? (

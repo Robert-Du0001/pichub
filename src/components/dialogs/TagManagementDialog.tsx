@@ -94,7 +94,7 @@ export function TagManagementDialog({
             e.preventDefault();
             handleCreate();
           }}
-          className="flex gap-2 mb-4"
+          className="flex items-center gap-2 mb-4"
         >
           <input
             type="text"
@@ -107,7 +107,7 @@ export function TagManagementDialog({
           <button
             type="submit"
             disabled={!newName.trim()}
-            className="flex items-center gap-1 px-3 py-2 rounded-lg bg-primary text-primary-foreground text-sm hover:bg-primary/90 disabled:opacity-50 transition-colors"
+            className="flex items-center justify-center gap-1 h-9 shrink-0 whitespace-nowrap px-3 rounded-lg bg-primary text-primary-foreground text-sm hover:bg-primary/90 disabled:opacity-50 transition-colors"
           >
             <Plus size={15} />
             添加

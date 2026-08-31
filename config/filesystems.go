@@ -9,10 +9,13 @@ import (
 func init() {
 	config := facades.Config()
 
-	// 获取存储位置
-	picpath := facades.Config().Env("TRIM_DATA_SHARE_PATHS")
-	if picpath != nil {
-		picpath = picpath.(string) + "/data"
+	// 获取存储位置：优先使用环境变量指定的共享路径，其次默认路径
+	picpath := ""
+	if env := facades.Config().Env("TRIM_DATA_SHARE_PATHS"); env != nil {
+		picpath = env.(string)
+	}
+	if picpath != "" {
+		picpath = picpath + "/data"
 	} else {
 		picpath = path.Storage("app/pictures")
 	}

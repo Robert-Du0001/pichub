@@ -11,11 +11,11 @@ func init() {
 	config := facades.Config()
 	config.Add("database", map[string]any{
 		// Default database connection name
-		"default": config.Env("DB_CONNECTION"),
+		"default": config.Env("DB_CONNECTION", "sqlite"),
 		// Database connections
 		"connections": map[string]any{
 			"sqlite": map[string]any{
-				"database": config.Env("DB_DATABASE", "forge"),
+				"database": config.Env("DB_DATABASE", "pichub.db"),
 				"prefix":   "",
 				"singular": false,
 				"via": func() (driver.Driver, error) {

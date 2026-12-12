@@ -1,3 +1,4 @@
+import { cn } from "cn";
 import {
   Bell,
   BellRing,
@@ -7,12 +8,11 @@ import {
   XCircle,
 } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
-import type { NotificationResource } from "@/types/notification";
-import { cn } from "@/lib/utils";
+import type { NotificationItem } from "@/types/notification";
+import { toast } from "@/components/ui/toast";
 
 interface NotificationsPanelProps {
-  notifications: NotificationResource[];
+  notifications: NotificationItem[];
   runningCount: number;
   /** 清空全部通知 */
   onClear: () => Promise<void>;
@@ -36,7 +36,7 @@ function formatRelativeTime(value: string): string {
 }
 
 /** scan 类型通知渲染（扫描任务进度） */
-function ScanItem({ notification }: { notification: NotificationResource }) {
+function ScanItem({ notification }: { notification: NotificationItem }) {
   const isRunning = notification.status === 1;
   const message = notification.message ?? {};
 
@@ -81,7 +81,7 @@ function ScanItem({ notification }: { notification: NotificationResource }) {
 function NotificationItem({
   notification,
 }: {
-  notification: NotificationResource;
+  notification: NotificationItem;
 }) {
   switch (notification.type) {
     case 1:
@@ -130,9 +130,13 @@ export function NotificationsPanel({
                 onClick={async () => {
                   try {
                     await onClear();
-                    toast.success("通知已清空");
+                    toast.add({ type: "success", description: "通知已清空" });
                   } catch {
-                    toast.error("清空通知失败");
+                    toast.add({
+                      type: "error",
+                      description: "清空通知失败",
+                      priority: "high",
+                    });
                   }
                 }}
                 disabled={notifications.length === 0}

@@ -30,39 +30,26 @@ func NewPictureController() *PictureController {
 	}
 }
 
-// @Title 获取图片列表
+// Index 获取图片列表
 //
-// @Description 获取当前用户上传的图列表
-//
-// @Param page query uint true "页数" "1"
-//
-// @Param limit query uint true "每页显示数" "100"
-//
-// @Param sort_by query string true "排序字段" "name"
-//
-// @Param sort_order query string true "排序方式" "asc"
-//
-// @Param starred query bool false "是否已收藏" "true"
-//
-// @Param folder_id query uint false "目录ID，会获取到此目录ID及其所有下级目录的全部图片" "1"
-//
-// @Param within_days query uint false "查看最近几天添加的图片" "7"
-//
-// @Param search query string false "关键字搜索" "证件照"
-//
-// @Param tag_ids query slice false "标签ID" "[1,2]"
-//
-// @Success 200 object dto.OkResponse[PictureIndexResponseData] "成功响应"
-//
-// @Failure 400 object dto.BadRequestResponse "参数错误"
-//
-// @Failure 401 object dto.UnauthorizedResponse "鉴权失败"
-//
-// @Failure 500 object dto.InternalServerErrorResponse "服务端错误"
-//
-// @Resource 图片
-//
-// @Route /pictures [GET]
+//	@Summary      获取图片列表
+//	@Description  获取当前用户上传的图列表
+//	@Tags         图片
+//	@Param        page query uint true "页数" example(1)
+//	@Param        limit query uint true "每页显示数" example(100)
+//	@Param        sort_by query string true "排序字段" example(name)
+//	@Param        sort_order query string true "排序方式" example(asc)
+//	@Param        starred query bool false "是否已收藏" example(true)
+//	@Param        folder_id query uint false "目录ID，会获取到此目录ID及其所有下级目录的全部图片" example(1)
+//	@Param        within_days query uint false "查看最近几天添加的图片" example(7)
+//	@Param        search query string false "关键字搜索" example(证件照)
+//	@Param        tag_ids query string false "标签ID，多个用逗号分隔，如 1,2"
+//	@Success 200 {object} dto.OkResponse[dto.PictureIndexResponseData] "成功响应"
+//	@Failure 400 {object} dto.BadRequestResponse "参数错误"
+//	@Failure 401 {object} dto.UnauthorizedResponse "鉴权失败"
+//	@Failure 500 {object} dto.InternalServerErrorResponse "服务端错误"
+//	@Router       /app/pichub/api/pictures [get]
+//	@Security     UserIDAuth
 func (r *PictureController) Index(ctx http.Context) http.Response {
 	validator, err := ctx.Request().Validate(map[string]any{
 		"page":        "required|uint|min:1",
@@ -188,23 +175,19 @@ func (r *PictureController) Index(ctx http.Context) http.Response {
 	})
 }
 
-// @Title 获取图片
+// File 获取图片
 //
-// @Description 获取图片
-//
-// @Param id path int true "图片ID" "1"
-//
-// @Success 200 string string "图片二进制"
-//
-// @Failure 400 object dto.BadRequestResponse "参数错误"
-//
-// @Failure 401 object dto.UnauthorizedResponse "鉴权失败"
-//
-// @Failure 500 object dto.InternalServerErrorResponse "服务端错误"
-//
-// @Resource 图片
-//
-// @Route /pictures/{id}/file [GET]
+//	@Summary      获取图片
+//	@Description  获取图片
+//	@Tags         图片
+//	@Produce      application/octet-stream
+//	@Param        id path int true "图片ID" example(1)
+//	@Success 200 {string} string "图片二进制"
+//	@Failure 400 {object} dto.BadRequestResponse "参数错误"
+//	@Failure 401 {object} dto.UnauthorizedResponse "鉴权失败"
+//	@Failure 500 {object} dto.InternalServerErrorResponse "服务端错误"
+//	@Router       /app/pichub/api/pictures/{id}/file [get]
+//	@Security     UserIDAuth
 func (r *PictureController) File(ctx http.Context) http.Response {
 	id := ctx.Request().RouteInt("id")
 	uid := ctx.Value(models.UserID)
@@ -222,23 +205,19 @@ func (r *PictureController) File(ctx http.Context) http.Response {
 	return ctx.Response().File(path)
 }
 
-// @Title 获取缩略图
+// Thumbnail 获取缩略图
 //
-// @Description 获取缩略图
-//
-// @Param id path int true "缩略图ID" "1"
-//
-// @Success 200 string string "缩略图二进制"
-//
-// @Failure 400 object dto.BadRequestResponse "参数错误"
-//
-// @Failure 401 object dto.UnauthorizedResponse "鉴权失败"
-//
-// @Failure 500 object dto.InternalServerErrorResponse "服务端错误"
-//
-// @Resource 图片
-//
-// @Route /pictures/{id}/thumbnail [GET]
+//	@Summary      获取缩略图
+//	@Description  获取缩略图
+//	@Tags         图片
+//	@Produce      application/octet-stream
+//	@Param        id path int true "缩略图ID" example(1)
+//	@Success 200 {string} string "缩略图二进制"
+//	@Failure 400 {object} dto.BadRequestResponse "参数错误"
+//	@Failure 401 {object} dto.UnauthorizedResponse "鉴权失败"
+//	@Failure 500 {object} dto.InternalServerErrorResponse "服务端错误"
+//	@Router       /app/pichub/api/pictures/{id}/thumbnail [get]
+//	@Security     UserIDAuth
 func (r *PictureController) Thumbnail(ctx http.Context) http.Response {
 	id := ctx.Request().RouteInt("id")
 	uid := ctx.Value(models.UserID)
@@ -259,29 +238,22 @@ func (r *PictureController) Thumbnail(ctx http.Context) http.Response {
 	return ctx.Response().File(picturePath(target))
 }
 
-// @Title 添加图片
+// Store 添加图片
 //
-// @Description 添加图片
-//
-// @Param image form string true "上传的图片"
-//
-// @Param title form string true "图片标题" "证件照"
-//
-// @Param folder_id form uint true "所属文件夹ID" "1"
-//
-// @Param tag_ids form string false "关联的标签ID" "[1,2]"
-//
-// @Success 200 object dto.OkResponse[interface{}] "成功响应"
-//
-// @Failure 400 object dto.BadRequestResponse "参数错误"
-//
-// @Failure 401 object dto.UnauthorizedResponse "鉴权失败"
-//
-// @Failure 500 object dto.InternalServerErrorResponse "服务端错误"
-//
-// @Resource 图片
-//
-// @Route /pictures [POST]
+//	@Summary      添加图片
+//	@Description  添加图片
+//	@Tags         图片
+//	@Accept       multipart/form-data
+//	@Param        image formData file true "上传的图片"
+//	@Param        title formData string true "图片标题" example(证件照)
+//	@Param        folder_id formData uint true "所属文件夹ID" example(1)
+//	@Param        tag_ids formData string false "关联的标签ID" example(1)
+//	@Success 200 {object} dto.OkResponse[dto.PictureStoreResponseData] "成功响应"
+//	@Failure 400 {object} dto.BadRequestResponse "参数错误"
+//	@Failure 401 {object} dto.UnauthorizedResponse "鉴权失败"
+//	@Failure 500 {object} dto.InternalServerErrorResponse "服务端错误"
+//	@Router       /app/pichub/api/pictures [post]
+//	@Security     UserIDAuth
 func (r *PictureController) Store(ctx http.Context) http.Response {
 	validator, err := ctx.Request().Validate(map[string]any{
 		"image":     "required|file|mimetypes:image/jpeg,image/png,image/gif,image/webp,image/bmp,image/svg+xml",
@@ -455,21 +427,17 @@ func (r *PictureController) Store(ctx http.Context) http.Response {
 	})
 }
 
-// @Title 图片统计
+// Stats 图片统计
 //
-// @Description 获取图片统计
-//
-// @Success 200 object dto.OkResponse[PictureStatsResponseData] "成功响应"
-//
-// @Failure 400 object dto.BadRequestResponse "参数错误"
-//
-// @Failure 401 object dto.UnauthorizedResponse "鉴权失败"
-//
-// @Failure 500 object dto.InternalServerErrorResponse "服务端错误"
-//
-// @Resource 图片
-//
-// @Route /pictures/stats [GET]
+//	@Summary      图片统计
+//	@Description  获取图片统计
+//	@Tags         图片
+//	@Success 200 {object} dto.OkResponse[dto.PictureStatsResponseData] "成功响应"
+//	@Failure 400 {object} dto.BadRequestResponse "参数错误"
+//	@Failure 401 {object} dto.UnauthorizedResponse "鉴权失败"
+//	@Failure 500 {object} dto.InternalServerErrorResponse "服务端错误"
+//	@Router       /app/pichub/api/pictures/stats [get]
+//	@Security     UserIDAuth
 func (r *PictureController) Stats(ctx http.Context) http.Response {
 	var total, starred, recent, trash int64
 	var err error
@@ -516,21 +484,17 @@ func (r *PictureController) Stats(ctx http.Context) http.Response {
 	})
 }
 
-// @Title 获取回收站中的图片
+// Trash 获取回收站中的图片
 //
-// @Description 获取回收站中的图片
-//
-// @Success 200 object dto.OkPictureTrashItemResponse "成功响应"
-//
-// @Failure 400 object dto.BadRequestResponse "参数错误"
-//
-// @Failure 401 object dto.UnauthorizedResponse "鉴权失败"
-//
-// @Failure 500 object dto.InternalServerErrorResponse "服务端错误"
-//
-// @Resource 图片
-//
-// @Route /pictures/trash [GET]
+//	@Summary      获取回收站中的图片
+//	@Description  获取回收站中的图片
+//	@Tags         图片
+//	@Success 200 {object} dto.OkPictureTrashItemResponse "成功响应"
+//	@Failure 400 {object} dto.BadRequestResponse "参数错误"
+//	@Failure 401 {object} dto.UnauthorizedResponse "鉴权失败"
+//	@Failure 500 {object} dto.InternalServerErrorResponse "服务端错误"
+//	@Router       /app/pichub/api/pictures/trash [get]
+//	@Security     UserIDAuth
 func (r *PictureController) Trash(ctx http.Context) http.Response {
 	var pictures []models.Picture
 	uid := ctx.Value(models.UserID)
@@ -552,18 +516,16 @@ func (r *PictureController) Trash(ctx http.Context) http.Response {
 		}
 
 		items = append(items, dto.PictureTrashItem{
-			PictureIndexItem: dto.PictureIndexItem{
-				ID:       p.ID,
-				FileUrl:  fmt.Sprintf("/app/pichub/api/pictures/%d/file", p.ID),
-				ThumbUrl: fmt.Sprintf("/app/pichub/api/pictures/%d/thumbnail", p.ID),
-				Title:    p.Title,
-				Size:     p.Size,
-				Date:     p.Date.String(),
-				Type:     uint8(p.Type),
-				Starred:  p.Starred,
-				FolderID: p.FolderID,
-				Tags:     tagNames,
-			},
+			ID:        p.ID,
+			FileUrl:   fmt.Sprintf("/app/pichub/api/pictures/%d/file", p.ID),
+			ThumbUrl:  fmt.Sprintf("/app/pichub/api/pictures/%d/thumbnail", p.ID),
+			Title:     p.Title,
+			Size:      p.Size,
+			Date:      p.Date.String(),
+			Type:      uint8(p.Type),
+			Starred:   p.Starred,
+			FolderID:  p.FolderID,
+			Tags:      tagNames,
 			DeletedAt: carbon.Date{Carbon: carbon.FromStdTime(p.DeletedAt.Time)},
 		})
 	}
@@ -571,23 +533,18 @@ func (r *PictureController) Trash(ctx http.Context) http.Response {
 	return response.Ok(ctx, "获取成功", items)
 }
 
-// @Title 切换收藏状态
+// ToggleStar 切换收藏状态
 //
-// @Description 切换收藏状态
-//
-// @Param id path int true "图片ID" "1"
-//
-// @Success 200 object dto.OkResponse[PictureToggleStarResponseData] "成功响应"
-//
-// @Failure 400 object dto.BadRequestResponse "参数错误"
-//
-// @Failure 401 object dto.UnauthorizedResponse "鉴权失败"
-//
-// @Failure 500 object dto.InternalServerErrorResponse "服务端错误"
-//
-// @Resource 图片
-//
-// @Route /pictures/{id}/star [PUT]
+//	@Summary      切换收藏状态
+//	@Description  切换收藏状态
+//	@Tags         图片
+//	@Param        id path int true "图片ID" example(1)
+//	@Success 200 {object} dto.OkResponse[dto.PictureToggleStarResponseData] "成功响应"
+//	@Failure 400 {object} dto.BadRequestResponse "参数错误"
+//	@Failure 401 {object} dto.UnauthorizedResponse "鉴权失败"
+//	@Failure 500 {object} dto.InternalServerErrorResponse "服务端错误"
+//	@Router       /app/pichub/api/pictures/{id}/star [put]
+//	@Security     UserIDAuth
 func (r *PictureController) ToggleStar(ctx http.Context) http.Response {
 	id := ctx.Request().RouteInt("id")
 	uid := ctx.Value(models.UserID)
@@ -614,19 +571,16 @@ func (r *PictureController) ToggleStar(ctx http.Context) http.Response {
 	})
 }
 
-// @Title 清空回收站图片
+// EmptyTrash 清空回收站图片
 //
-// @Description 清空回收站图片
-//
-// @Success 200 object dto.OkResponse[PictureDeleteTrashResponseData] "成功响应"
-//
-// @Failure 401 object dto.UnauthorizedResponse "鉴权失败"
-//
-// @Failure 500 object dto.InternalServerErrorResponse "服务端错误"
-//
-// @Resource 图片
-//
-// @Route /pictures/trash [DELETE]
+//	@Summary      清空回收站图片
+//	@Description  清空回收站图片
+//	@Tags         图片
+//	@Success 200 {object} dto.OkResponse[dto.PictureDeleteTrashResponseData] "成功响应"
+//	@Failure 401 {object} dto.UnauthorizedResponse "鉴权失败"
+//	@Failure 500 {object} dto.InternalServerErrorResponse "服务端错误"
+//	@Router       /app/pichub/api/pictures/trash [delete]
+//	@Security     UserIDAuth
 func (r *PictureController) EmptyTrash(ctx http.Context) http.Response {
 	var pictures []models.Picture
 	uid := ctx.Value(models.UserID)
@@ -660,21 +614,17 @@ func (r *PictureController) EmptyTrash(ctx http.Context) http.Response {
 	})
 }
 
-// @Title 删除图片
+// Destroy 删除图片
 //
-// @Description 删除图片
-//
-// @Param id path int true "图片ID" "1"
-//
-// @Success 200 object dto.OkResponse[interface{}] "成功响应"
-//
-// @Failure 401 object dto.UnauthorizedResponse "鉴权失败"
-//
-// @Failure 500 object dto.InternalServerErrorResponse "服务端错误"
-//
-// @Resource 图片
-//
-// @Route /pictures/{id} [DELETE]
+//	@Summary      删除图片
+//	@Description  删除图片
+//	@Tags         图片
+//	@Param        id path int true "图片ID" example(1)
+//	@Success 200 {object} dto.OkResponse[dto.EmptyData] "成功响应"
+//	@Failure 401 {object} dto.UnauthorizedResponse "鉴权失败"
+//	@Failure 500 {object} dto.InternalServerErrorResponse "服务端错误"
+//	@Router       /app/pichub/api/pictures/{id} [delete]
+//	@Security     UserIDAuth
 func (r *PictureController) Destroy(ctx http.Context) http.Response {
 	id := ctx.Request().RouteInt("id")
 	uid := ctx.Value(models.UserID)
@@ -697,21 +647,17 @@ func (r *PictureController) Destroy(ctx http.Context) http.Response {
 	return response.Ok[any](ctx, "删除成功", http.Json{})
 }
 
-// @Title 彻底删除图片
+// ForceDelete 彻底删除图片
 //
-// @Description 彻底删除图片
-//
-// @Param id path int true "图片ID" "1"
-//
-// @Success 200 object dto.OkResponse[interface{}] "成功响应"
-//
-// @Failure 401 object dto.UnauthorizedResponse "鉴权失败"
-//
-// @Failure 500 object dto.InternalServerErrorResponse "服务端错误"
-//
-// @Resource 图片
-//
-// @Route /pictures/{id}/force [DELETE]
+//	@Summary      彻底删除图片
+//	@Description  彻底删除图片
+//	@Tags         图片
+//	@Param        id path int true "图片ID" example(1)
+//	@Success 200 {object} dto.OkResponse[dto.EmptyData] "成功响应"
+//	@Failure 401 {object} dto.UnauthorizedResponse "鉴权失败"
+//	@Failure 500 {object} dto.InternalServerErrorResponse "服务端错误"
+//	@Router       /app/pichub/api/pictures/{id}/force [delete]
+//	@Security     UserIDAuth
 func (r *PictureController) ForceDelete(ctx http.Context) http.Response {
 	id := ctx.Request().RouteInt("id")
 	uid := ctx.Value(models.UserID)
@@ -747,21 +693,17 @@ func (r *PictureController) ForceDelete(ctx http.Context) http.Response {
 	return response.Ok[any](ctx, "已彻底删除", http.Json{})
 }
 
-// @Title 从回收站恢复图片
+// Restore 从回收站恢复图片
 //
-// @Description 从回收站恢复图片
-//
-// @Param id path int true "图片ID" "1"
-//
-// @Success 200 object dto.OkResponse[interface{}] "成功响应"
-//
-// @Failure 401 object dto.UnauthorizedResponse "鉴权失败"
-//
-// @Failure 500 object dto.InternalServerErrorResponse "服务端错误"
-//
-// @Resource 图片
-//
-// @Route /pictures/{id}/restore [PUT]
+//	@Summary      从回收站恢复图片
+//	@Description  从回收站恢复图片
+//	@Tags         图片
+//	@Param        id path int true "图片ID" example(1)
+//	@Success 200 {object} dto.OkResponse[dto.EmptyData] "成功响应"
+//	@Failure 401 {object} dto.UnauthorizedResponse "鉴权失败"
+//	@Failure 500 {object} dto.InternalServerErrorResponse "服务端错误"
+//	@Router       /app/pichub/api/pictures/{id}/restore [put]
+//	@Security     UserIDAuth
 func (r *PictureController) Restore(ctx http.Context) http.Response {
 	id := ctx.Request().RouteInt("id")
 	uid := ctx.Value(models.UserID)
@@ -789,23 +731,18 @@ func (r *PictureController) Restore(ctx http.Context) http.Response {
 	return response.Ok[any](ctx, "恢复成功", http.Json{})
 }
 
-// @Title 修改图片信息
+// Update 修改图片信息
 //
-// @Description 修改图片信息
-//
-// @Param id path int true "图片ID" "1"
-//
-// @Param picture body dto.PictureUpdateRequest true "修改图片信息的请求" "{\"title\":\"证件照\", \"folder_id\":\"1\", \"tag_ids\":[1,2]}"
-//
-// @Success 200 object dto.OkResponse[interface{}] "成功响应"
-//
-// @Failure 401 object dto.UnauthorizedResponse "鉴权失败"
-//
-// @Failure 500 object dto.InternalServerErrorResponse "服务端错误"
-//
-// @Resource 图片
-//
-// @Route /pictures/{id} [PUT]
+//	@Summary      修改图片信息
+//	@Description  修改图片信息
+//	@Tags         图片
+//	@Param        id path int true "图片ID" example(1)
+//	@Param        picture body dto.PictureUpdateRequest true "修改图片信息的请求" example({\"title\":\"证件照\", \"folder_id\":\"1\", \"tag_ids\":[1,2]})
+//	@Success 200 {object} dto.OkResponse[dto.EmptyData] "成功响应"
+//	@Failure 401 {object} dto.UnauthorizedResponse "鉴权失败"
+//	@Failure 500 {object} dto.InternalServerErrorResponse "服务端错误"
+//	@Router       /app/pichub/api/pictures/{id} [put]
+//	@Security     UserIDAuth
 func (r *PictureController) Update(ctx http.Context) http.Response {
 	validator, err := ctx.Request().Validate(map[string]any{
 		"id":        "required|uint|min:1",
@@ -862,23 +799,18 @@ func (r *PictureController) Update(ctx http.Context) http.Response {
 	return response.Ok[any](ctx, "更新成功", http.Json{})
 }
 
-// @Title 批量删除图片
+// BatchDestroy 批量删除图片
 //
-// @Description 将选中的图片批量移入回收站（软删除）
-//
-// @Param request body dto.PictureBatchRequest true "批量删除的请求" "{\"ids\":[1,2,3]}"
-//
-// @Success 200 object dto.OkResponse[PictureBatchResponseData] "成功响应"
-//
-// @Failure 400 object dto.BadRequestResponse "参数错误"
-//
-// @Failure 401 object dto.UnauthorizedResponse "鉴权失败"
-//
-// @Failure 500 object dto.InternalServerErrorResponse "服务端错误"
-//
-// @Resource 图片
-//
-// @Route /pictures/batch [DELETE]
+//	@Summary      批量删除图片
+//	@Description  将选中的图片批量移入回收站（软删除）
+//	@Tags         图片
+//	@Param        request body dto.PictureBatchRequest true "批量删除的请求" example({\"ids\":[1,2,3]})
+//	@Success 200 {object} dto.OkResponse[dto.PictureBatchResponseData] "成功响应"
+//	@Failure 400 {object} dto.BadRequestResponse "参数错误"
+//	@Failure 401 {object} dto.UnauthorizedResponse "鉴权失败"
+//	@Failure 500 {object} dto.InternalServerErrorResponse "服务端错误"
+//	@Router       /app/pichub/api/pictures/batch [delete]
+//	@Security     UserIDAuth
 func (r *PictureController) BatchDestroy(ctx http.Context) http.Response {
 	var req dto.PictureBatchRequest
 	if err := ctx.Request().Bind(&req); err != nil {
@@ -902,23 +834,18 @@ func (r *PictureController) BatchDestroy(ctx http.Context) http.Response {
 	})
 }
 
-// @Title 批量收藏图片
+// BatchStar 批量收藏图片
 //
-// @Description 将选中的图片批量设为已收藏
-//
-// @Param request body dto.PictureBatchRequest true "批量收藏的请求" "{\"ids\":[1,2,3]}"
-//
-// @Success 200 object dto.OkResponse[PictureBatchResponseData] "成功响应"
-//
-// @Failure 400 object dto.BadRequestResponse "参数错误"
-//
-// @Failure 401 object dto.UnauthorizedResponse "鉴权失败"
-//
-// @Failure 500 object dto.InternalServerErrorResponse "服务端错误"
-//
-// @Resource 图片
-//
-// @Route /pictures/batch/star [PUT]
+//	@Summary      批量收藏图片
+//	@Description  将选中的图片批量设为已收藏
+//	@Tags         图片
+//	@Param        request body dto.PictureBatchRequest true "批量收藏的请求" example({\"ids\":[1,2,3]})
+//	@Success 200 {object} dto.OkResponse[dto.PictureBatchResponseData] "成功响应"
+//	@Failure 400 {object} dto.BadRequestResponse "参数错误"
+//	@Failure 401 {object} dto.UnauthorizedResponse "鉴权失败"
+//	@Failure 500 {object} dto.InternalServerErrorResponse "服务端错误"
+//	@Router       /app/pichub/api/pictures/batch/star [put]
+//	@Security     UserIDAuth
 func (r *PictureController) BatchStar(ctx http.Context) http.Response {
 	var req dto.PictureBatchRequest
 	if err := ctx.Request().Bind(&req); err != nil {
@@ -942,23 +869,18 @@ func (r *PictureController) BatchStar(ctx http.Context) http.Response {
 	})
 }
 
-// @Title 批量取消收藏图片
+// BatchUnstar 批量取消收藏图片
 //
-// @Description 将选中的图片批量取消收藏
-//
-// @Param request body dto.PictureBatchRequest true "批量取消收藏的请求" "{\"ids\":[1,2,3]}"
-//
-// @Success 200 object dto.OkResponse[PictureBatchResponseData] "成功响应"
-//
-// @Failure 400 object dto.BadRequestResponse "参数错误"
-//
-// @Failure 401 object dto.UnauthorizedResponse "鉴权失败"
-//
-// @Failure 500 object dto.InternalServerErrorResponse "服务端错误"
-//
-// @Resource 图片
-//
-// @Route /pictures/batch/unstar [PUT]
+//	@Summary      批量取消收藏图片
+//	@Description  将选中的图片批量取消收藏
+//	@Tags         图片
+//	@Param        request body dto.PictureBatchRequest true "批量取消收藏的请求" example({\"ids\":[1,2,3]})
+//	@Success 200 {object} dto.OkResponse[dto.PictureBatchResponseData] "成功响应"
+//	@Failure 400 {object} dto.BadRequestResponse "参数错误"
+//	@Failure 401 {object} dto.UnauthorizedResponse "鉴权失败"
+//	@Failure 500 {object} dto.InternalServerErrorResponse "服务端错误"
+//	@Router       /app/pichub/api/pictures/batch/unstar [put]
+//	@Security     UserIDAuth
 func (r *PictureController) BatchUnstar(ctx http.Context) http.Response {
 	var req dto.PictureBatchRequest
 	if err := ctx.Request().Bind(&req); err != nil {
@@ -982,23 +904,18 @@ func (r *PictureController) BatchUnstar(ctx http.Context) http.Response {
 	})
 }
 
-// @Title 批量移动图片
+// BatchMove 批量移动图片
 //
-// @Description 将选中的图片批量移动到指定目录
-//
-// @Param request body dto.PictureBatchMoveRequest true "批量移动的请求" "{\"ids\":[1,2,3],\"folder_id\":5}"
-//
-// @Success 200 object dto.OkResponse[PictureBatchResponseData] "成功响应"
-//
-// @Failure 400 object dto.BadRequestResponse "参数错误"
-//
-// @Failure 401 object dto.UnauthorizedResponse "鉴权失败"
-//
-// @Failure 500 object dto.InternalServerErrorResponse "服务端错误"
-//
-// @Resource 图片
-//
-// @Route /pictures/batch/move [PUT]
+//	@Summary      批量移动图片
+//	@Description  将选中的图片批量移动到指定目录
+//	@Tags         图片
+//	@Param        request body dto.PictureBatchMoveRequest true "批量移动的请求" example({\"ids\":[1,2,3],\"folder_id\":5})
+//	@Success 200 {object} dto.OkResponse[dto.PictureBatchResponseData] "成功响应"
+//	@Failure 400 {object} dto.BadRequestResponse "参数错误"
+//	@Failure 401 {object} dto.UnauthorizedResponse "鉴权失败"
+//	@Failure 500 {object} dto.InternalServerErrorResponse "服务端错误"
+//	@Router       /app/pichub/api/pictures/batch/move [put]
+//	@Security     UserIDAuth
 func (r *PictureController) BatchMove(ctx http.Context) http.Response {
 	var req dto.PictureBatchMoveRequest
 	if err := ctx.Request().Bind(&req); err != nil {
@@ -1022,23 +939,19 @@ func (r *PictureController) BatchMove(ctx http.Context) http.Response {
 	})
 }
 
-// @Title 批量下载图片
+// BatchDownload 批量下载图片
 //
-// @Description 将选中的图片打包为 zip 压缩包并下载
-//
-// @Param request body dto.PictureBatchRequest true "批量下载的请求" "{\"ids\":[1,2,3]}"
-//
-// @Success 200 string string "zip 压缩包二进制"
-//
-// @Failure 400 object dto.BadRequestResponse "参数错误"
-//
-// @Failure 401 object dto.UnauthorizedResponse "鉴权失败"
-//
-// @Failure 500 object dto.InternalServerErrorResponse "服务端错误"
-//
-// @Resource 图片
-//
-// @Route /pictures/batch/download [POST]
+//	@Summary      批量下载图片
+//	@Description  将选中的图片打包为 zip 压缩包并下载
+//	@Tags         图片
+//	@Produce      application/octet-stream
+//	@Param        request body dto.PictureBatchRequest true "批量下载的请求" example({\"ids\":[1,2,3]})
+//	@Success 200 {string} string "zip 压缩包二进制"
+//	@Failure 400 {object} dto.BadRequestResponse "参数错误"
+//	@Failure 401 {object} dto.UnauthorizedResponse "鉴权失败"
+//	@Failure 500 {object} dto.InternalServerErrorResponse "服务端错误"
+//	@Router       /app/pichub/api/pictures/batch/download [post]
+//	@Security     UserIDAuth
 func (r *PictureController) BatchDownload(ctx http.Context) http.Response {
 	var req dto.PictureBatchRequest
 	if err := ctx.Request().Bind(&req); err != nil {

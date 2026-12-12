@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { X, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
-import type { TagResource } from "@/types/tag";
+import type { TagItem } from "@/types/dto";
+import { toast } from "@/components/ui/toast";
 import { api } from "@/lib/api";
 import { ConfirmDialog } from "./ConfirmDialog";
 
@@ -26,10 +26,14 @@ export function TagManagementDialog({
     queryKey: ["tags"],
     queryFn: async () => {
       try {
-        const res = await api.get<TagResource[]>("/tags");
+        const res = await api.get<TagItem[]>("/tags");
         return res.data;
       } catch (err: any) {
-        toast.error(err.message || "获取标签失败");
+        toast.add({
+          type: "error",
+          description: err.message || "获取标签失败",
+          priority: "high",
+        });
         throw err;
       }
     },
@@ -43,11 +47,12 @@ export function TagManagementDialog({
       });
     },
     onSuccess: () => {
-      toast.success("标签已创建");
+      toast.add({ type: "success", description: "标签已创建" });
       setNewName("");
       queryClient.invalidateQueries({ queryKey: ["tags"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) =>
+      toast.add({ type: "error", description: e.message, priority: "high" }),
   });
 
   const deleteMutation = useMutation({
@@ -55,10 +60,10 @@ export function TagManagementDialog({
       return await api.delete(`/tags/${id}`);
     },
     onSuccess: () => {
-      toast.success("标签已删除");
+      toast.add({ type: "success", description: "标签已删除" });
       queryClient.invalidateQueries({ queryKey: ["tags"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.add({ type: "error", description: e.message }),
   });
 
   const handleCreate = () => {

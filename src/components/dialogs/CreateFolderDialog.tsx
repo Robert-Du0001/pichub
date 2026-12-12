@@ -1,9 +1,12 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ChevronRight, Folder, FolderOpen, Loader2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
 import z from "zod";
-import type { FolderResource, FolderStoreResponseData } from "@/types/folder";
+import type {
+  FolderIndexResponseData,
+  FolderStoreResponseData,
+} from "@/types/dto";
+import { toast } from "@/components/ui/toast";
 import { api } from "@/lib/api";
 
 interface Props {
@@ -11,7 +14,7 @@ interface Props {
   onClose: () => void;
   parentId: number;
   parentName: string;
-  folders: FolderResource[];
+  folders: FolderIndexResponseData[];
   /** 创建成功后回调，用于父级自动选中新目录 */
   onCreated?: (folder: FolderStoreResponseData) => void;
 }
@@ -60,14 +63,19 @@ export function CreateFolderDialog({
       });
     },
     onSuccess: ({ msg, data }) => {
-      toast.success(msg);
+      toast.add({ type: "success", description: msg });
       queryClient.invalidateQueries({ queryKey: ["folders"] });
       onCreated?.(data);
       reset();
       onClose();
     },
     onError: (err: Error) => {
-      toast.error("创建失败", { description: err.message });
+      toast.add({
+        type: "error",
+        title: "创建失败",
+        description: err.message,
+        priority: "high",
+      });
     },
   });
 
@@ -199,7 +207,33 @@ export function CreateFolderDialog({
                     </div>
                   ));
                 }
-                return renderNodes(roots, 0);
+                return (
+                  <>
+                    {/* 根目录：列表里只有已有目录，没有它的话选过子目录就回不到根了 */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelParentId(0);
+                        setSelParentName("根目录");
+                        setDropdownOpen(false);
+                      }}
+                      className={`w-full flex items-center gap-2 px-3 py-1.5 text-sm transition-colors ${
+                        selParentId === 0
+                          ? "bg-primary/10 text-primary"
+                          : "text-foreground hover:bg-accent"
+                      }`}
+                      style={{ paddingLeft: "12px" }}
+                    >
+                      <span className="w-3.5 shrink-0" />
+                      <Folder
+                        size={14}
+                        className="shrink-0 text-muted-foreground/60"
+                      />
+                      <span className="truncate">根目录</span>
+                    </button>
+                    {renderNodes(roots, 0)}
+                  </>
+                );
               })()}
             </div>
           )}

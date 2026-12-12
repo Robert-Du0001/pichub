@@ -29,19 +29,16 @@ func NewFolderController() *FolderController {
 	}
 }
 
-// @Title 获取目录列表
+// Index 获取目录列表
 //
-// @Description 获取当前用户创建的目录列表
-//
-// @Success 200 object dto.OkResponse[[]FolderIndexResponseData] "成功响应"
-//
-// @Failure 401 object dto.UnauthorizedResponse "鉴权失败"
-//
-// @Failure 500 object dto.InternalServerErrorResponse "服务端错误"
-//
-// @Resource 目录
-//
-// @Route /folders [GET]
+//	@Summary      获取目录列表
+//	@Description  获取当前用户创建的目录列表
+//	@Tags         目录
+//	@Success 200 {object} dto.OkResponse[[]dto.FolderIndexResponseData] "成功响应"
+//	@Failure 401 {object} dto.UnauthorizedResponse "鉴权失败"
+//	@Failure 500 {object} dto.InternalServerErrorResponse "服务端错误"
+//	@Router       /app/pichub/api/folders [get]
+//	@Security     UserIDAuth
 func (r *FolderController) Index(ctx http.Context) http.Response {
 	userID := ctx.Value(models.UserID).(uint)
 
@@ -84,23 +81,18 @@ func (r *FolderController) Index(ctx http.Context) http.Response {
 	return response.Ok(ctx, "获取成功", res)
 }
 
-// @Title 添加目录
+// Store 添加目录
 //
-// @Description 添加目录；若父级为挂载目录，则同步在真实文件系统中创建对应目录
-//
-// @Param folder body dto.FolderStoreRequest true "创建目录的请求参数"
-//
-// @Success 200 object dto.OkResponse[FolderStoreResponseData] "成功响应"
-//
-// @Failure 400 object dto.BadRequestResponse "参数错误"
-//
-// @Failure 401 object dto.UnauthorizedResponse "鉴权失败"
-//
-// @Failure 500 object dto.InternalServerErrorResponse "服务端错误"
-//
-// @Resource 目录
-//
-// @Route /folders [POST]
+//	@Summary      添加目录
+//	@Description  添加目录；若父级为挂载目录，则同步在真实文件系统中创建对应目录
+//	@Tags         目录
+//	@Param        folder body dto.FolderStoreRequest true "创建目录的请求参数"
+//	@Success 200 {object} dto.OkResponse[dto.FolderStoreResponseData] "成功响应"
+//	@Failure 400 {object} dto.BadRequestResponse "参数错误"
+//	@Failure 401 {object} dto.UnauthorizedResponse "鉴权失败"
+//	@Failure 500 {object} dto.InternalServerErrorResponse "服务端错误"
+//	@Router       /app/pichub/api/folders [post]
+//	@Security     UserIDAuth
 func (r *FolderController) Store(ctx http.Context) http.Response {
 	validator, err := ctx.Request().Validate(map[string]any{
 		"name":      "required|max:50",
@@ -163,25 +155,19 @@ func (r *FolderController) Store(ctx http.Context) http.Response {
 	})
 }
 
-// @Title 重命名目录
+// Update 重命名目录
 //
-// @Description 重命名指定目录
-//
-// @Param id path uint true "目录ID" "3"
-//
-// @Param request body dto.FolderRenameRequest true "重命名目录的请求参数"
-//
-// @Success 200 object dto.OkResponse[FolderStoreResponseData] "成功响应"
-//
-// @Failure 400 object dto.BadRequestResponse "参数错误"
-//
-// @Failure 401 object dto.UnauthorizedResponse "鉴权失败"
-//
-// @Failure 500 object dto.InternalServerErrorResponse "服务端错误"
-//
-// @Resource 目录
-//
-// @Route /folders/{id} [PUT]
+//	@Summary      重命名目录
+//	@Description  重命名指定目录
+//	@Tags         目录
+//	@Param        id path uint true "目录ID" example(3)
+//	@Param        request body dto.FolderRenameRequest true "重命名目录的请求参数"
+//	@Success 200 {object} dto.OkResponse[dto.FolderStoreResponseData] "成功响应"
+//	@Failure 400 {object} dto.BadRequestResponse "参数错误"
+//	@Failure 401 {object} dto.UnauthorizedResponse "鉴权失败"
+//	@Failure 500 {object} dto.InternalServerErrorResponse "服务端错误"
+//	@Router       /app/pichub/api/folders/{id} [put]
+//	@Security     UserIDAuth
 func (r *FolderController) Update(ctx http.Context) http.Response {
 	userID := ctx.Value(models.UserID).(uint)
 	folderID := ctx.Request().RouteInt("id")
@@ -222,23 +208,18 @@ func (r *FolderController) Update(ctx http.Context) http.Response {
 	})
 }
 
-// @Title 新增挂载目录
+// StoreMount 新增挂载目录
 //
-// @Description 为指定目录设置挂载路径与扫描布局（单个挂载）；仅未挂载且为空的目录可挂载，挂载路径不能重复，且不能为系统默认图片目录及其子目录
-//
-// @Param request body dto.FolderMountItem true "新增挂载目录的请求" "{\"folder_id\":3,\"path\":\"/volume1/pichub\",\"scan_layout\":1}"
-//
-// @Success 200 object dto.OkResponse[FolderMountItem] "成功响应"
-//
-// @Failure 400 object dto.BadRequestResponse "参数错误"
-//
-// @Failure 401 object dto.UnauthorizedResponse "鉴权失败"
-//
-// @Failure 500 object dto.InternalServerErrorResponse "服务端错误"
-//
-// @Resource 目录
-//
-// @Route /folders/mounts [POST]
+//	@Summary      新增挂载目录
+//	@Description  为指定目录设置挂载路径与扫描布局（单个挂载）；仅未挂载且为空的目录可挂载，挂载路径不能重复，且不能为系统默认图片目录及其子目录
+//	@Tags         目录
+//	@Param        request body dto.FolderMountItem true "新增挂载目录的请求" example({\"folder_id\":3,\"path\":\"/volume1/pichub\",\"scan_layout\":1})
+//	@Success 200 {object} dto.OkResponse[dto.FolderMountItem] "成功响应"
+//	@Failure 400 {object} dto.BadRequestResponse "参数错误"
+//	@Failure 401 {object} dto.UnauthorizedResponse "鉴权失败"
+//	@Failure 500 {object} dto.InternalServerErrorResponse "服务端错误"
+//	@Router       /app/pichub/api/folders/mounts [post]
+//	@Security     UserIDAuth
 func (r *FolderController) StoreMount(ctx http.Context) http.Response {
 	validator, err := ctx.Request().Validate(map[string]any{
 		"folder_id":   "required|uint",
@@ -341,23 +322,18 @@ func (r *FolderController) StoreMount(ctx http.Context) http.Response {
 	})
 }
 
-// @Title 删除挂载目录
+// DestroyMount 删除挂载目录
 //
-// @Description 清除指定目录的挂载配置（挂载路径与扫描布局置空，删除缩略图）
-//
-// @Param id path uint true "目录ID" "3"
-//
-// @Success 200 object dto.OkResponse[interface{}] "成功响应"
-//
-// @Failure 400 object dto.BadRequestResponse "参数错误"
-//
-// @Failure 401 object dto.UnauthorizedResponse "鉴权失败"
-//
-// @Failure 500 object dto.InternalServerErrorResponse "服务端错误"
-//
-// @Resource 目录
-//
-// @Route /folders/mounts/{id} [DELETE]
+//	@Summary      删除挂载目录
+//	@Description  清除指定目录的挂载配置（挂载路径与扫描布局置空，删除缩略图）
+//	@Tags         目录
+//	@Param        id path uint true "目录ID" example(3)
+//	@Success 200 {object} dto.OkResponse[dto.EmptyData] "成功响应"
+//	@Failure 400 {object} dto.BadRequestResponse "参数错误"
+//	@Failure 401 {object} dto.UnauthorizedResponse "鉴权失败"
+//	@Failure 500 {object} dto.InternalServerErrorResponse "服务端错误"
+//	@Router       /app/pichub/api/folders/mounts/{id} [delete]
+//	@Security     UserIDAuth
 func (r *FolderController) DestroyMount(ctx http.Context) http.Response {
 	userID := ctx.Value(models.UserID).(uint)
 	folderID := ctx.Request().RouteInt("id")
@@ -437,23 +413,18 @@ func (r *FolderController) DestroyMount(ctx http.Context) http.Response {
 	return response.Ok[any](ctx, "删除成功", http.Json{})
 }
 
-// @Title 扫描挂载目录
+// Scan 扫描挂载目录
 //
-// @Description 扫描指定挂载目录并导入其中的图片
-//
-// @Param id path uint true "目录ID" "3"
-//
-// @Success 200 object dto.OkResponse[interface{}] "成功响应"
-//
-// @Failure 400 object dto.BadRequestResponse "参数错误"
-//
-// @Failure 401 object dto.UnauthorizedResponse "鉴权失败"
-//
-// @Failure 500 object dto.InternalServerErrorResponse "服务端错误"
-//
-// @Resource 目录
-//
-// @Route /folders/{id}/scan [POST]
+//	@Summary      扫描挂载目录
+//	@Description  扫描指定挂载目录并导入其中的图片
+//	@Tags         目录
+//	@Param        id path uint true "目录ID" example(3)
+//	@Success 200 {object} dto.OkResponse[dto.EmptyData] "成功响应"
+//	@Failure 400 {object} dto.BadRequestResponse "参数错误"
+//	@Failure 401 {object} dto.UnauthorizedResponse "鉴权失败"
+//	@Failure 500 {object} dto.InternalServerErrorResponse "服务端错误"
+//	@Router       /app/pichub/api/folders/{id}/scan [post]
+//	@Security     UserIDAuth
 func (r *FolderController) Scan(ctx http.Context) http.Response {
 	userID := ctx.Value(models.UserID).(uint)
 	folderID := ctx.Request().RouteInt("id")
@@ -480,23 +451,18 @@ func (r *FolderController) Scan(ctx http.Context) http.Response {
 	return response.Ok(ctx, "已添加扫描任务", http.Json{})
 }
 
-// @Title 删除目录
+// Destroy 删除目录
 //
-// @Description 删除指定目录及其所有下级目录；仅当该目录（含下级目录）下没有任何图片（含回收站）时才能删除。若目录为挂载目录，会尝试删除实际目录（仅实际为空时删除）
-//
-// @Param id path uint true "目录ID" "3"
-//
-// @Success 200 object dto.OkResponse[interface{}] "成功响应"
-//
-// @Failure 400 object dto.BadRequestResponse "参数错误"
-//
-// @Failure 401 object dto.UnauthorizedResponse "鉴权失败"
-//
-// @Failure 500 object dto.InternalServerErrorResponse "服务端错误"
-//
-// @Resource 目录
-//
-// @Route /folders/{id} [DELETE]
+//	@Summary      删除目录
+//	@Description  删除指定目录及其所有下级目录；仅当该目录（含下级目录）下没有任何图片（含回收站）时才能删除。若目录为挂载目录，会尝试删除实际目录（仅实际为空时删除）
+//	@Tags         目录
+//	@Param        id path uint true "目录ID" example(3)
+//	@Success 200 {object} dto.OkResponse[dto.EmptyData] "成功响应"
+//	@Failure 400 {object} dto.BadRequestResponse "参数错误"
+//	@Failure 401 {object} dto.UnauthorizedResponse "鉴权失败"
+//	@Failure 500 {object} dto.InternalServerErrorResponse "服务端错误"
+//	@Router       /app/pichub/api/folders/{id} [delete]
+//	@Security     UserIDAuth
 func (r *FolderController) Destroy(ctx http.Context) http.Response {
 	userID := ctx.Value(models.UserID).(uint)
 	folderID := ctx.Request().RouteInt("id")

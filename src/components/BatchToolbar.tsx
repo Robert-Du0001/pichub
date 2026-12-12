@@ -10,24 +10,13 @@ import {
   Check,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import type { FolderResource } from "@/types/folder";
-
-// const folderOptions = [
-//   { id: "work", name: "工作项目" },
-//   { id: "work-brand", name: "品牌素材" },
-//   { id: "travel", name: "旅行相册" },
-//   { id: "travel-japan", name: "日本 2023" },
-//   { id: "travel-paris", name: "巴黎 2024" },
-//   { id: "personal", name: "个人收藏" },
-//   { id: "personal-family", name: "家庭相册" },
-//   { id: "personal-pets", name: "宠物" },
-// ];
+import type { FolderIndexResponseData } from "@/types/dto";
 
 interface BatchToolbarProps {
   selectedCount: number;
   totalCount: number;
   allSelected: boolean;
-  folders: FolderResource[];
+  folders: FolderIndexResponseData[];
   onSelectAll: () => void;
   onClearSelection: () => void;
   onDelete: () => void;

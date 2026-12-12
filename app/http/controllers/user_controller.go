@@ -17,19 +17,16 @@ func NewUserController() *UserController {
 	return &UserController{}
 }
 
-// @Title 获取用户信息
+// Show 获取用户信息
 //
-// @Description 获取当前用户的信息
-//
-// @Resource 用户
-//
-// @Success 200 object dto.OkResponse[UserShowResponseData] "成功响应"
-//
-// @Failure 401 object dto.UnauthorizedResponse "鉴权失败"
-//
-// @Failure 500 object dto.InternalServerErrorResponse "服务端错误"
-//
-// @Route /user [GET]
+//	@Summary      获取用户信息
+//	@Description  获取当前用户的信息
+//	@Tags         用户
+//	@Success 200 {object} dto.OkResponse[dto.UserShowResponseData] "成功响应"
+//	@Failure 401 {object} dto.UnauthorizedResponse "鉴权失败"
+//	@Failure 500 {object} dto.InternalServerErrorResponse "服务端错误"
+//	@Router       /app/pichub/api/user [get]
+//	@Security     UserIDAuth
 func (r *UserController) Show(ctx http.Context) http.Response {
 	fnUser := ctx.Value(models.FnUser).(models.FnUserHeaderT)
 

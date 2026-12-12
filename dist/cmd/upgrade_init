@@ -1,5 +1,105 @@
 #!/bin/bash
 
 ### This script is called before the user upgrades the application.
+###
+### 唯一职责：把旧版落在程序目录里的 sqlite 库搬到 $TRIM_PKGVAR。
+###
+### 为什么必须做：旧版的库在 `$TRIM_APPDEST/server/pichub.db`，而升级是「先卸载旧包、
+### 再装新包」，程序目录会被清掉；`$TRIM_PKGVAR`（var）跨版本保留。
+### 为什么只在这里做：新版启动时旧程序目录已经不存在了（cmd/main 里没有迁移逻辑）。
+### 这是一次性的：新版已经不往程序目录写库（见 config/database.go 的 sqliteDatabase），
+### 等 1.1.0 → 1.2.0 这一轮用户都升完，本脚本可以整段删掉。
 
+export PATH="/usr/local/bin:/usr/local/sbin:/usr/bin:/usr/sbin:/bin:/sbin${PATH:+:${PATH}}"
+
+LOG_FILE="${TRIM_PKGVAR}/info.log"
+SERVER_DIR="${TRIM_APPDEST}/server/"
+CMD_DIR="$(cd "$(dirname "$0")" && pwd)"
+
+log() {
+    echo "$(date '+%Y-%m-%d %H:%M:%S') - $1" >> "${LOG_FILE}"
+}
+
+# 中止升级：生命周期脚本退出码非 0，fnOS 会停下流程，用户仍停在旧版本、数据完好
+die() {
+    log "ERROR: $1"
+    echo "PicHub 升级中止：$1（详见 ${TRIM_PKGVAR}/info.log）" >> "${TRIM_TEMP_LOGFILE:-/dev/null}"
+    exit 1
+}
+
+[ -n "${TRIM_PKGVAR}" ] || exit 0
+
+log "[upgrade_init] script=${CMD_DIR} old=${TRIM_OLD_APPVER:-?} new=${TRIM_APPVER:-?}"
+
+# 先停应用，避免拷一个正在写入的库
+[ -f "${CMD_DIR}/main" ] && bash "${CMD_DIR}/main" stop >/dev/null 2>&1
+
+# 库文件名以 .env 的 DB_DATABASE 为准，读不到用默认值
+name="$(grep -E '^[[:space:]]*DB_DATABASE[[:space:]]*=' "${SERVER_DIR}.env" 2>/dev/null \
+    | tail -n 1 | cut -d= -f2- | tr -d "\"'" | tr -d '[:space:]')"
+[ -n "${name}" ] || name="pichub.db"
+
+# 显式配了绝对路径的不归我们管
+case "${name}" in
+    /*) log "absolute DB path configured in .env, nothing to migrate"; exit 0 ;;
+esac
+
+old_db="${SERVER_DIR}${name}"
+new_db="${TRIM_PKGVAR}/${name}"
+
+if [ -s "${new_db}" ]; then
+    log "database already at ${new_db}, nothing to migrate"
+    exit 0
+fi
+
+if [ ! -s "${old_db}" ]; then
+    # 这条日志是首次升级的判据：打出来了就说明旧库在「卸载旧包」那一步就已经没了，
+    # 自动迁移救不了，只能靠更新说明要求用户升级前手动备份。
+    log "no legacy database at ${old_db}, nothing to migrate"
+    exit 0
+fi
+
+mkdir -p "${TRIM_PKGVAR}/backup" || die "无法创建备份目录 ${TRIM_PKGVAR}/backup"
+backup="${TRIM_PKGVAR}/backup/${name}.${TRIM_OLD_APPVER:-unknown}.$(date '+%Y%m%d%H%M%S')"
+tmp="${new_db}.migrating"
+
+# 先复制到临时名，校验通过再落位，避免留下半截库
+rm -f "${tmp}" "${tmp}-wal" "${tmp}-shm"
+cp -a "${old_db}" "${tmp}" || die "复制数据库失败：${old_db}"
+
+# -wal / -shm 一起搬，只复制主库可能丢最近的事务
+for suffix in wal shm; do
+    if [ -f "${old_db}-${suffix}" ]; then
+        cp -a "${old_db}-${suffix}" "${tmp}-${suffix}" || die "复制 ${name}-${suffix} 失败"
+    fi
+done
+
+# 有 sqlite3 就做一次完整性校验，坏库宁可中止升级也不落位
+if command -v sqlite3 >/dev/null 2>&1; then
+    if ! sqlite3 "${tmp}" 'PRAGMA integrity_check;' 2>/dev/null | grep -q '^ok$'; then
+        rm -f "${tmp}" "${tmp}-wal" "${tmp}-shm"
+        die "旧库完整性校验失败，未迁移"
+    fi
+fi
+
+mv -f "${tmp}" "${new_db}" || die "落位失败：${tmp} -> ${new_db}"
+for suffix in wal shm; do
+    if [ -f "${tmp}-${suffix}" ]; then
+        mv -f "${tmp}-${suffix}" "${new_db}-${suffix}"
+    fi
+done
+
+# 旧库原样留一份在 var/backup，出问题能回滚
+cp -a "${old_db}" "${backup}" 2>/dev/null || log "WARN: 备份失败 ${backup}"
+
+# 脚本以 root 跑、应用以 package(pichub) 跑，权限必须还回去，否则应用读不了库
+owner="${TRIM_USERNAME:-root}:${TRIM_GROUPNAME:-root}"
+chown -R "${owner}" "${TRIM_PKGVAR}/backup" 2>/dev/null
+chown "${owner}" "${new_db}" 2>/dev/null
+for suffix in wal shm; do
+    [ -f "${new_db}-${suffix}" ] && chown "${owner}" "${new_db}-${suffix}" 2>/dev/null
+done
+chmod 600 "${new_db}" 2>/dev/null
+
+log "migrated database: ${old_db} -> ${new_db} (backup: ${backup})"
 exit 0

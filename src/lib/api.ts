@@ -65,7 +65,16 @@ export async function request<T = any>(
       return rawJson;
     }
 
-    throw new ApiError(res.status, rawJson.msg || "发生错误！", rawJson.data);
+    // 框架层直接返回的错误（413 体积超限、408 超时）不是 JSON，body 解析会失败，
+    // 这里给一句能看懂的话，别让用户看到"解析 JSON 数据失败"
+    let message = rawJson.msg || "发生错误！";
+    if (res.status === 413) {
+      message = "文件太大，超出了服务器允许的上传体积";
+    } else if (res.status === 408 || res.status === 504) {
+      message = "请求超时，请重试（大图片上传时可能出现）";
+    }
+
+    throw new ApiError(res.status, message, rawJson.data);
   } catch (error) {
     if (error instanceof ApiError) {
       throw error;

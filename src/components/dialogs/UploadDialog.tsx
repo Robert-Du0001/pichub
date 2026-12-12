@@ -15,12 +15,11 @@ import {
   useState,
   type DragEvent,
 } from "react";
-import { toast } from "sonner";
 import z from "zod";
-import type { FolderResource } from "@/types/folder";
-import type { TagResource } from "@/types/tag";
+import type { FolderIndexResponseData, TagItem } from "@/types/dto";
 import { CreateFolderDialog } from "@/components/dialogs/CreateFolderDialog";
 import { Input } from "@/components/ui/input";
+import { toast } from "@/components/ui/toast";
 import { api } from "@/lib/api";
 
 interface UploadDialogProps {
@@ -28,7 +27,7 @@ interface UploadDialogProps {
   onClose: () => void;
   folderId: number;
   folderName: string;
-  folders: FolderResource[];
+  folders: FolderIndexResponseData[];
 }
 
 const schema = z.object({
@@ -61,10 +60,14 @@ export function UploadDialog({
     queryKey: ["tags"],
     queryFn: async () => {
       try {
-        const res = await api.get<TagResource[]>("/tags");
+        const res = await api.get<TagItem[]>("/tags");
         return res.data;
       } catch (err: any) {
-        toast.error(err.message || "获取标签失败");
+        toast.add({
+          type: "error",
+          description: err.message || "获取标签失败",
+          priority: "high",
+        });
         throw err;
       }
     },
@@ -110,14 +113,14 @@ export function UploadDialog({
       return await api.post<{}>("/pictures", formData);
     },
     onSuccess: () => {
-      toast.success("上传成功");
+      toast.add({ type: "success", description: "上传成功" });
       queryClient.invalidateQueries({ queryKey: ["pictures"] });
       queryClient.invalidateQueries({ queryKey: ["folders"] });
       reset();
       onClose();
     },
     onError: (err: Error) => {
-      toast.error(err.message);
+      toast.add({ type: "error", description: err.message, priority: "high" });
     },
   });
 

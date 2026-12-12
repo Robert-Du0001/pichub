@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import type { NotificationResource } from "@/types/notification";
+import type { NotificationItem } from "@/types/notification";
 import { api } from "@/lib/api";
 import { openSse } from "@/lib/sse";
 
@@ -13,14 +13,10 @@ const RECONNECT_DELAY = 3000;
  */
 export function useNotifications() {
   const queryClient = useQueryClient();
-  const [notifications, setNotifications] = useState<NotificationResource[]>(
-    [],
-  );
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [connected, setConnected] = useState(false);
   // 记录已知通知状态，用于检测「完成」转换
-  const statusRef = useRef<Map<number, NotificationResource["status"]>>(
-    new Map(),
-  );
+  const statusRef = useRef<Map<number, NotificationItem["status"]>>(new Map());
   // 记录已知通知 id，用于捕捉「首次见到已完成」的快任务
   const seenIdsRef = useRef<Set<number>>(new Set());
 
@@ -28,7 +24,7 @@ export function useNotifications() {
     let disposed = false;
     let abort: AbortController | null = null;
 
-    const applyNotifications = (next: NotificationResource[]) => {
+    const applyNotifications = (next: NotificationItem[]) => {
       if (disposed) return;
       setNotifications(next);
 
@@ -54,7 +50,7 @@ export function useNotifications() {
     const connect = async () => {
       // 先拉一次静态列表，保证面板打开即有数据
       try {
-        const res = await api.get<NotificationResource[]>("/notifications");
+        const res = await api.get<NotificationItem[]>("/notifications");
         if (!disposed) applyNotifications(res.data);
       } catch {
         // 忽略：SSE 首帧也会带来数据
@@ -68,7 +64,7 @@ export function useNotifications() {
         await openSse(
           "/notifications/stream",
           (payload) => {
-            const data = (payload as { data?: NotificationResource[] })?.data;
+            const data = (payload as { data?: NotificationItem[] })?.data;
             if (Array.isArray(data)) applyNotifications(data);
           },
           abort.signal,

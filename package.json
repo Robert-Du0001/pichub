@@ -1,6 +1,6 @@
 {
   "name": "pichub",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -11,38 +11,35 @@
     "lint:fix": "oxlint --fix",
     "fmt": "oxfmt",
     "fmt:check": "oxfmt --check",
-    "import-api": "pnpm run swagger && pnpm run apifox",
-    "swagger": "go-swagger3 --module-path . --output ./doc/openapi.yaml --schema-without-pkg --generate-yaml true",
-    "apifox": "apifox import --project 8619690 --format openapi --file ./doc/openapi.yaml"
+    "docs": "swag-apifox build",
+    "types": "tygo generate"
   },
   "dependencies": {
-    "@base-ui/react": "^1.6.0",
+    "@base-ui/react": "^1.8.0",
     "@fontsource-variable/geist": "^5.3.0",
     "@tanstack/react-query": "^5.101.4",
     "@trimjs/web-app": "^0.4.2",
     "class-variance-authority": "^0.7.1",
-    "clsx": "^2.1.1",
-    "lucide-react": "^1.26.0",
+    "cn": "^0.4.0",
+    "lucide-react": "^1.48.0",
     "next-themes": "^0.4.6",
-    "react": "^19.2.7",
-    "react-dom": "^19.2.7",
-    "shadcn": "^4.14.1",
-    "sonner": "^2.0.7",
-    "tailwind-merge": "^3.6.0",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0",
+    "shadcn": "^4.21.0",
     "tw-animate-css": "^1.4.0",
-    "zod": "^4.4.3"
+    "zod": "^4.6.5"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.1",
-    "@types/node": "^26.1.1",
-    "@types/react": "^19.2.17",
-    "@types/react-dom": "^19.2.3",
-    "@vitejs/plugin-react": "^6.0.2",
+    "@types/node": "^26.6.2",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.1.1",
     "oxfmt": "^0.60.0",
-    "oxlint": "^1.71.0",
+    "oxlint": "^1.85.0",
     "tailwindcss": "^4.3.1",
     "typescript": "~6.0.2",
-    "vite": "^8.0.12"
+    "vite": "^8.3.0"
   },
   "lint-staged": {
     "**/*.tsx": [

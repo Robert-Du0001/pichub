@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { cn } from "cn";
 import {
   ChevronRight,
   Clock,
@@ -11,8 +12,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
-import type { FolderResource } from "@/types/folder";
+import type { FolderIndexResponseData } from "@/types/dto";
 import { ConfirmDialog } from "@/components/dialogs/ConfirmDialog";
 import { RenameFolderDialog } from "@/components/dialogs/RenameFolderDialog";
 import {
@@ -22,8 +22,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { toast } from "@/components/ui/toast";
 import { api } from "@/lib/api";
-import { cn } from "@/lib/utils";
 
 export interface StatsProps {
   total: number;
@@ -32,7 +32,7 @@ export interface StatsProps {
   trash: number;
 }
 
-interface UserResource {
+interface UserShowResponseData {
   user_id: number;
   is_admin: boolean;
   user_name: string;
@@ -76,7 +76,7 @@ const virtualRoots = (
 /**
  * 把数据处理成树状结构
  */
-function buildTree(folders: FolderResource[]): FolderNode[] {
+function buildTree(folders: FolderIndexResponseData[]): FolderNode[] {
   const map = new Map<number, FolderNode>();
   const roots: FolderNode[] = [];
   for (const f of folders)
@@ -244,7 +244,7 @@ export function FolderTree({
       return await api.delete(`/folders/${id}`);
     },
     onSuccess: ({ msg }, id) => {
-      toast.success(msg);
+      toast.add({ type: "success", description: msg });
       queryClient.invalidateQueries({ queryKey: ["folders"] });
       // 若删除的是当前选中的目录，回到「所有图片」
       if (String(selectedId) === String(id)) {
@@ -252,7 +252,12 @@ export function FolderTree({
       }
     },
     onError: (err: Error) => {
-      toast.error("删除失败", { description: err.message });
+      toast.add({
+        type: "error",
+        title: "删除失败",
+        description: err.message,
+        priority: "high",
+      });
     },
   });
 
@@ -260,10 +265,13 @@ export function FolderTree({
     queryKey: ["folders"],
     queryFn: async () => {
       try {
-        const res = await api.get<FolderResource[]>("/folders");
+        const res = await api.get<FolderIndexResponseData[]>("/folders");
         return res.data;
       } catch (err: any) {
-        toast.error(err.message || "获取目录失败");
+        toast.add({
+          type: "error",
+          description: err.message || "获取目录失败",
+        });
         throw err;
       }
     },
@@ -274,10 +282,14 @@ export function FolderTree({
     queryKey: ["user"],
     queryFn: async () => {
       try {
-        const res = await api.get<UserResource>("/user");
+        const res = await api.get<UserShowResponseData>("/user");
         return res.data;
       } catch (err: any) {
-        toast.error(err.message || "获取用户信息失败");
+        toast.add({
+          type: "error",
+          description: err.message || "获取用户信息失败",
+          priority: "high",
+        });
         throw err;
       }
     },

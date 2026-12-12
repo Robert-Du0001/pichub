@@ -1,11 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { X, Loader2, ChevronRight, Folder, FolderOpen } from "lucide-react";
 import { useRef, useState, useEffect } from "react";
-import { toast } from "sonner";
 import { z } from "zod";
-import type { FolderResource } from "@/types/folder";
-import type { TagResource } from "@/types/tag";
+import type { FolderIndexResponseData, TagItem } from "@/types/dto";
 import { Input } from "@/components/ui/input";
+import { toast } from "@/components/ui/toast";
 import { api } from "@/lib/api";
 
 const schema = z.object({
@@ -19,7 +18,7 @@ interface Props {
   imageId: number;
   title: string;
   folderId: number;
-  folders: FolderResource[];
+  folders: FolderIndexResponseData[];
   tagNames?: string[];
 }
 
@@ -46,16 +45,21 @@ export function EditDialog({
     queryKey: ["tags"],
     queryFn: async () => {
       try {
-        const res = await api.get<TagResource[]>("/tags");
+        const res = await api.get<TagItem[]>("/tags");
         return res.data;
       } catch (err: any) {
-        toast.error(err.message || "获取标签失败");
+        toast.add({
+          type: "error",
+          description: err.message || "获取标签失败",
+        });
         throw err;
       }
     },
     enabled: open,
   });
   const dropdownRef = useRef<HTMLDivElement>(null);
+  /** 记录已按哪张图的 tagNames 初始化过标签选择，避免重复初始化把用户的修改冲掉 */
+  const tagsInitFor = useRef<string | null>(null);
 
   useEffect(() => {
     if (open) {
@@ -64,18 +68,26 @@ export function EditDialog({
       setError("");
       setDropdownOpen(false);
       setExpanded(new Set());
+      // 重新打开 / 换图片时先清空标签选择，下面的 effect 再按 tagNames 填回来
+      setSelectedTags([]);
+      tagsInitFor.current = null;
     }
   }, [open, defaultTitle, defaultFolderId]);
 
-  // 标签数据就绪后，根据当前图片的 tagNames 选中匹配的 tag id
+  // 标签列表就绪后，按当前图片的 tagNames 勾选一次。
+  // ⚠️ 不能每次 tags 换个引用就重算：React Query 的 refetch（窗口重新聚焦、invalidate）
+  // 会换掉数组引用，那样会把用户正在勾选的标签冲回图片原样。所以按「图 + 原标签」记一次。
   useEffect(() => {
-    if (tags.length > 0) {
-      const nameSet = new Set(tagNames);
-      setSelectedTags(tags.filter((t) => nameSet.has(t.name)).map((t) => t.id));
-    } else {
-      setSelectedTags([]);
+    if (!open) {
+      tagsInitFor.current = null;
+      return;
     }
-  }, [tags, tagNames]);
+    const key = `${imageId}|${tagNames.join("\u0000")}`;
+    if (tagsInitFor.current === key || tags.length === 0) return;
+    tagsInitFor.current = key;
+    const nameSet = new Set(tagNames);
+    setSelectedTags(tags.filter((t) => nameSet.has(t.name)).map((t) => t.id));
+  }, [open, imageId, tags, tagNames]);
 
   const reset = () => {
     setTitle("");
@@ -93,12 +105,12 @@ export function EditDialog({
       });
     },
     onSuccess: () => {
-      toast.success("更新成功");
+      toast.add({ type: "success", description: "更新成功" });
       queryClient.invalidateQueries({ queryKey: ["pictures"] });
       reset();
       onClose();
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.add({ type: "error", description: e.message }),
   });
 
   const handleSubmit = () => {

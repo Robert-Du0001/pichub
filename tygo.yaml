@@ -1,0 +1,7 @@
+packages:
+  - path: "pichub/app/http/dto"
+    output_path: "src/types/dto.ts"
+    type_mappings:
+      carbon.DateTime: "string"
+      carbon.Date: "string"
+      multipart.FileHeader: "File"

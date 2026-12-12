@@ -4,6 +4,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
+import { cn } from "cn";
 import {
   ChevronDown,
   FolderPlus,
@@ -21,10 +22,13 @@ import {
   X,
 } from "lucide-react";
 import { useTheme } from "next-themes";
-import { useState } from "react";
-import { toast } from "sonner";
-import type { FolderResource } from "@/types/folder";
-import type { PictureResource } from "@/types/picture";
+import { useMemo, useState } from "react";
+import type {
+  FolderIndexResponseData,
+  PictureIndexItem,
+  PictureTrashItem,
+  TagItem,
+} from "@/types/dto";
 import { BatchEntryButton, BatchToolbar } from "@/components/BatchToolbar";
 import { ConfirmDialog } from "@/components/dialogs/ConfirmDialog";
 import { CreateFolderDialog } from "@/components/dialogs/CreateFolderDialog";
@@ -33,15 +37,11 @@ import { UploadDialog } from "@/components/dialogs/UploadDialog";
 import { FolderTree, type StatsProps } from "@/components/FolderTree";
 import { ImageGrid } from "@/components/ImageGrid";
 import { NotificationsPanel } from "@/components/NotificationsPanel";
+import { toast } from "@/components/ui/toast";
 import { UserProfile } from "@/components/UserProfile";
 import { useNotifications } from "@/hooks/useNotifications";
 import { api } from "@/lib/api";
-import { cn, isDesktop, isMobile } from "@/lib/utils";
-import type { TagResource } from "./types/tag";
-
-interface TrashItemResource extends PictureResource {
-  deleted_at: string;
-}
+import { isDesktop, isMobile } from "@/lib/utils";
 
 const folderNames: Record<string, string> = {
   starred: "已收藏",
@@ -102,20 +102,29 @@ export default function App() {
       return await api.delete<{}>("/pictures/trash");
     },
     onSuccess: () => {
-      toast.success("回收站已清空");
+      toast.add({ type: "success", description: "回收站已清空" });
       queryClient.invalidateQueries({ queryKey: ["pictures"] });
     },
-    onError: () => toast.error("清空回收站失败"),
+    onError: () =>
+      toast.add({
+        type: "error",
+        description: "清空回收站失败",
+        priority: "high",
+      }),
   });
 
   const { data: allTags = [] } = useQuery({
     queryKey: ["tags"],
     queryFn: async () => {
       try {
-        const res = await api.get<TagResource[]>("/tags");
+        const res = await api.get<TagItem[]>("/tags");
         return res.data;
       } catch (err: any) {
-        toast.error(err.message || "获取标签失败");
+        toast.add({
+          type: "error",
+          description: err.message || "获取标签失败",
+          priority: "high",
+        });
         throw err;
       }
     },
@@ -140,14 +149,21 @@ export default function App() {
       await api.delete("/pictures/batch", { ids });
     },
     onSuccess: (_data, ids) => {
-      toast.success(`已删除 ${ids.length} 张图片`, {
-        description: "已移入回收站",
+      toast.add({
+        type: "success",
+        title: "删除成功",
+        description: `已删除 ${ids.length} 张图片`,
       });
       queryClient.invalidateQueries({ queryKey: ["pictures"] });
       queryClient.invalidateQueries({ queryKey: ["pictures", "stats"] });
       exitBatch();
     },
-    onError: (e: any) => toast.error(e.message || "删除失败"),
+    onError: (e: any) =>
+      toast.add({
+        type: "error",
+        description: e.message || "删除失败",
+        priority: "high",
+      }),
   });
 
   // 批量收藏
@@ -156,12 +172,20 @@ export default function App() {
       await api.put("/pictures/batch/star", { ids });
     },
     onSuccess: (_data, ids) => {
-      toast.success(`已收藏 ${ids.length} 张图片`);
+      toast.add({
+        type: "success",
+        description: `已收藏 ${ids.length} 张图片`,
+      });
       queryClient.invalidateQueries({ queryKey: ["pictures"] });
       queryClient.invalidateQueries({ queryKey: ["pictures", "stats"] });
       exitBatch();
     },
-    onError: (e: any) => toast.error(e.message || "操作失败"),
+    onError: (e: any) =>
+      toast.add({
+        type: "error",
+        description: e.message || "操作失败",
+        priority: "high",
+      }),
   });
 
   // 批量取消收藏
@@ -170,12 +194,20 @@ export default function App() {
       await api.put("/pictures/batch/unstar", { ids });
     },
     onSuccess: (_data, ids) => {
-      toast.success(`已取消收藏 ${ids.length} 张图片`);
+      toast.add({
+        type: "success",
+        description: `已取消收藏 ${ids.length} 张图片`,
+      });
       queryClient.invalidateQueries({ queryKey: ["pictures"] });
       queryClient.invalidateQueries({ queryKey: ["pictures", "stats"] });
       exitBatch();
     },
-    onError: (e: any) => toast.error(e.message || "操作失败"),
+    onError: (e: any) =>
+      toast.add({
+        type: "error",
+        description: e.message || "操作失败",
+        priority: "high",
+      }),
   });
 
   // 批量移动
@@ -187,13 +219,20 @@ export default function App() {
       });
     },
     onSuccess: (_data, payload) => {
-      toast.success(`已移动 ${payload.ids.length} 张图片`, {
-        description: `目标：${folderNames[payload.folderId] ?? payload.folderId}`,
+      toast.add({
+        type: "success",
+        title: `目标：${folderNames[payload.folderId] ?? payload.folderId}`,
+        description: `已移动 ${payload.ids.length} 张图片`,
       });
       queryClient.invalidateQueries({ queryKey: ["pictures"] });
       exitBatch();
     },
-    onError: (e: any) => toast.error(e.message || "移动失败"),
+    onError: (e: any) =>
+      toast.add({
+        type: "error",
+        description: e.message || "移动失败",
+        priority: "high",
+      }),
   });
 
   // 批量下载（打包 zip）
@@ -211,10 +250,15 @@ export default function App() {
       link.click();
       link.remove();
       URL.revokeObjectURL(objectUrl);
-      toast.success(`开始下载 ${count} 张图片`);
+      toast.add({ type: "success", description: `开始下载 ${count} 张图片` });
       exitBatch();
     },
-    onError: (e: any) => toast.error(e.message || "下载失败"),
+    onError: (e: any) =>
+      toast.add({
+        type: "error",
+        description: e.message || "下载失败",
+        priority: "high",
+      }),
   });
 
   const toggleSelect = (id: number) => {
@@ -267,7 +311,7 @@ export default function App() {
     queryFn: async ({ pageParam = 1 }) => {
       if (selectedFolder === "trash") {
         try {
-          const res = await api.get<TrashItemResource[]>("/pictures/trash");
+          const res = await api.get<PictureTrashItem[]>("/pictures/trash");
           const items = res.data;
           return {
             items,
@@ -276,7 +320,11 @@ export default function App() {
             per_page: items.length,
           };
         } catch (err: any) {
-          toast.error(err.message || "获取回收站列表失败");
+          toast.add({
+            type: "error",
+            description: err.message || "获取回收站列表失败",
+            priority: "high",
+          });
           throw err;
         }
       }
@@ -300,11 +348,15 @@ export default function App() {
         const res = await api.get<{
           total: number;
           page: number;
-          items: PictureResource[];
+          items: PictureIndexItem[];
         }>(`/pictures${qs ? "?" + qs : ""}`);
         return res.data;
       } catch (err: any) {
-        toast.error(err.message || "获取图片失败");
+        toast.add({
+          type: "error",
+          description: err.message || "获取图片失败",
+          priority: "high",
+        });
         throw err;
       }
     },
@@ -323,14 +375,24 @@ export default function App() {
     queryKey: ["folders"],
     queryFn: async () => {
       try {
-        const res = await api.get<FolderResource[]>("/folders");
+        const res = await api.get<FolderIndexResponseData[]>("/folders");
         return res.data;
       } catch (err: any) {
-        toast.error(err.message || "获取目录失败");
+        toast.add({
+          type: "error",
+          description: err.message || "获取目录失败",
+          priority: "high",
+        });
         throw err;
       }
     },
   });
+
+  // 当前目录的直接子目录：只取下一层，和图片一起显示在列表区上方
+  const subFolders = useMemo(() => {
+    if (typeof selectedFolder !== "number") return [];
+    return folders.filter((f) => f.parent_id === selectedFolder);
+  }, [folders, selectedFolder]);
 
   const {
     data: stats = {
@@ -346,7 +408,11 @@ export default function App() {
         const res = await api.get<StatsProps>("/pictures/stats");
         return res.data;
       } catch (err: any) {
-        toast.error(err.message || "获取数据统计失败");
+        toast.add({
+          type: "error",
+          description: err.message || "获取数据统计失败",
+          priority: "high",
+        });
         throw err;
       }
     },
@@ -812,6 +878,8 @@ export default function App() {
               isLoading={isLoading}
               viewMode={viewMode}
               folders={folders}
+              subFolders={subFolders}
+              onOpenFolder={(id) => setSelectedFolder(id)}
               isTrash={isTrash}
               batchMode={batchMode}
               fetchNextPage={fetchNextPage}
@@ -866,8 +934,9 @@ export default function App() {
         parentId={typeof selectedFolder === "number" ? selectedFolder : 0}
         parentName={
           typeof selectedFolder === "number"
-            ? (folders.find((f: FolderResource) => f.id === selectedFolder)
-                ?.name ?? "")
+            ? (folders.find(
+                (f: FolderIndexResponseData) => f.id === selectedFolder,
+              )?.name ?? "")
             : "根目录"
         }
         folders={folders}
@@ -880,8 +949,9 @@ export default function App() {
         folderId={typeof selectedFolder === "number" ? selectedFolder : 0}
         folderName={
           typeof selectedFolder === "number"
-            ? (folders.find((f: FolderResource) => f.id === selectedFolder)
-                ?.name ?? "")
+            ? (folders.find(
+                (f: FolderIndexResponseData) => f.id === selectedFolder,
+              )?.name ?? "")
             : ""
         }
         folders={folders}

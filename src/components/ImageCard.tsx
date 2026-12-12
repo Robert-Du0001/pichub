@@ -9,22 +9,21 @@ import {
   Check,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
-import type { FolderResource } from "@/types/folder";
-import type { PictureResource } from "@/types/picture";
+import type { FolderIndexResponseData, PictureIndexItem } from "@/types/dto";
 import { AuthImage } from "@/components/auth/AuthImage";
 import { DownloadButton } from "@/components/auth/DownloadButton";
 import { ConfirmDialog } from "@/components/dialogs/ConfirmDialog";
 import { EditDialog } from "@/components/dialogs/EditDialog";
+import { toast } from "@/components/ui/toast";
 import { api } from "@/lib/api";
 import { formatSize, getTypeName } from "@/lib/utils";
 
 interface ImageGridProps {
-  image: PictureResource;
+  image: PictureIndexItem;
   viewMode: "grid" | "list";
   batchMode: boolean;
   onZoom: () => void;
-  folders: FolderResource[];
+  folders: FolderIndexResponseData[];
   isTrash?: boolean;
   selected: boolean;
   onToggleSelect: (id: number) => void;
@@ -97,7 +96,7 @@ export function ImageCard({
     onMutate: () => setStarred((prev) => !prev),
     onError: (e: Error) => {
       setStarred(image.starred);
-      toast.error(e.message);
+      toast.add({ type: "error", description: e.message, priority: "high" });
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["pictures"] }),
   });
@@ -107,10 +106,11 @@ export function ImageCard({
       return await api.delete(`/pictures/${image.id}`);
     },
     onSuccess: () => {
-      toast.success("已删除");
+      toast.add({ type: "success", description: "已删除" });
       queryClient.invalidateQueries({ queryKey: ["pictures"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) =>
+      toast.add({ type: "error", description: e.message, priority: "high" }),
   });
 
   const handleDelete = () => setConfirmOpen(true);
@@ -132,10 +132,11 @@ export function ImageCard({
       return await api.put(`/pictures/${image.id}/restore`);
     },
     onSuccess: () => {
-      toast.success("已恢复");
+      toast.add({ type: "success", description: "已恢复" });
       queryClient.invalidateQueries({ queryKey: ["pictures"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) =>
+      toast.add({ type: "error", description: e.message, priority: "high" }),
   });
 
   const forceDeleteMutation = useMutation({
@@ -143,10 +144,11 @@ export function ImageCard({
       return await api.delete(`/pictures/${image.id}/force`);
     },
     onSuccess: () => {
-      toast.success("已彻底删除");
+      toast.add({ type: "success", description: "已彻底删除" });
       queryClient.invalidateQueries({ queryKey: ["pictures"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) =>
+      toast.add({ type: "error", description: e.message, priority: "high" }),
   });
 
   if (viewMode === "list") {

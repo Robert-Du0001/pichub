@@ -1,15 +1,19 @@
-import { Loader2, X, ZoomIn } from "lucide-react";
+import { Loader2, ZoomIn } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import type { FolderResource } from "@/types/folder";
-import type { PictureResource } from "@/types/picture";
-import { AuthImage } from "@/components/auth/AuthImage";
+import type { FolderIndexResponseData, PictureIndexItem } from "@/types/dto";
+import { FolderEntry } from "@/components/FolderEntry";
 import { ImageCard } from "@/components/ImageCard";
+import { ImageView } from "@/components/ImageView";
 
 interface ImageGridProps {
-  images: PictureResource[];
+  images: PictureIndexItem[];
   isLoading: boolean;
   viewMode: "grid" | "list";
-  folders: FolderResource[];
+  folders: FolderIndexResponseData[];
+  /** 当前目录下的子目录（按层级只给直接下级），会和图片一起显示 */
+  subFolders?: FolderIndexResponseData[];
+  /** 打开某个子目录 */
+  onOpenFolder?: (folderId: number) => void;
   isTrash?: boolean;
   fetchNextPage?: () => void;
   hasNextPage?: boolean;
@@ -24,6 +28,8 @@ export function ImageGrid({
   isLoading,
   viewMode,
   folders,
+  subFolders = [],
+  onOpenFolder,
   isTrash,
   fetchNextPage,
   hasNextPage,
@@ -32,10 +38,18 @@ export function ImageGrid({
   selectedIds,
   onToggleSelect,
 }: ImageGridProps) {
-  const [fullscreenImg, setFullscreenImg] = useState<PictureResource | null>(
+  const [fullscreenImg, setFullscreenImg] = useState<PictureIndexItem | null>(
     null,
   );
   const sentinelRef = useRef<HTMLDivElement>(null);
+
+  // 批量模式选的是图片，目录不参与，先藏起来免得误点
+  const showFolders = subFolders.length > 0 && !batchMode && !isTrash;
+
+  const listClass =
+    viewMode === "grid"
+      ? "grid grid-cols-2 xs:grid-cols-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2 sm:gap-3"
+      : "flex flex-col gap-2";
 
   // 触底加载
   useEffect(() => {
@@ -60,7 +74,7 @@ export function ImageGrid({
     return () => document.removeEventListener("keydown", handler);
   }, [fullscreenImg]);
 
-  if (isLoading) {
+  if (isLoading && !showFolders) {
     return (
       <div className="flex items-center justify-center py-24">
         <Loader2 size={32} className="animate-spin text-muted-foreground" />
@@ -68,7 +82,7 @@ export function ImageGrid({
     );
   }
 
-  if (images.length === 0) {
+  if (images.length === 0 && !showFolders) {
     return (
       <div className="flex flex-col items-center justify-center py-24 text-muted-foreground">
         <div className="w-16 h-16 rounded-2xl bg-secondary flex items-center justify-center mb-4">
@@ -82,33 +96,48 @@ export function ImageGrid({
 
   return (
     <>
-      <div
-        className={
-          viewMode === "grid"
-            ? "grid grid-cols-2 xs:grid-cols-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2 sm:gap-3"
-            : "flex flex-col gap-2"
-        }
-      >
-        {images.map((img) => (
-          <div
-            key={img.id}
-            className={
-              viewMode === "grid" ? "break-inside-avoid mb-2 sm:mb-3" : ""
-            }
-          >
-            <ImageCard
-              image={img}
+      {showFolders && (
+        <div className={`${listClass} mb-2 sm:mb-3`}>
+          {subFolders.map((folder) => (
+            <FolderEntry
+              key={folder.id}
+              folder={folder}
               viewMode={viewMode}
-              batchMode={batchMode}
-              onZoom={() => setFullscreenImg(img)}
-              folders={folders}
-              selected={selectedIds.has(img.id)}
-              isTrash={isTrash}
-              onToggleSelect={onToggleSelect}
+              onOpen={() => onOpenFolder?.(folder.id)}
             />
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
+
+      {images.length > 0 && (
+        <div className={listClass}>
+          {images.map((img) => (
+            <div
+              key={img.id}
+              className={
+                viewMode === "grid" ? "break-inside-avoid mb-2 sm:mb-3" : ""
+              }
+            >
+              <ImageCard
+                image={img}
+                viewMode={viewMode}
+                batchMode={batchMode}
+                onZoom={() => setFullscreenImg(img)}
+                folders={folders}
+                selected={selectedIds.has(img.id)}
+                isTrash={isTrash}
+                onToggleSelect={onToggleSelect}
+              />
+            </div>
+          ))}
+        </div>
+      )}
+
+      {showFolders && images.length === 0 && (
+        <p className="py-10 text-center text-sm text-muted-foreground">
+          该目录下还没有图片
+        </p>
+      )}
 
       {/* 触底加载哨兵 */}
       <div ref={sentinelRef} className="h-4" />
@@ -119,23 +148,7 @@ export function ImageGrid({
       )}
 
       {fullscreenImg && (
-        <div
-          className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-4"
-          onClick={() => setFullscreenImg(null)}
-        >
-          <button
-            onClick={() => setFullscreenImg(null)}
-            className="absolute top-4 right-4 p-2 rounded-full bg-white/10 text-white hover:bg-white/20 transition-colors"
-          >
-            <X size={20} />
-          </button>
-          <AuthImage
-            src={fullscreenImg.file_url}
-            alt={fullscreenImg.title}
-            className="max-w-full max-h-full object-contain"
-            onClick={(e) => e.stopPropagation()}
-          />
-        </div>
+        <ImageView img={fullscreenImg} onClose={() => setFullscreenImg(null)} />
       )}
     </>
   );

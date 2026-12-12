@@ -1,8 +1,4 @@
-/** 通知类型（1=scan，未来可扩展） */
-export type NotificationType = 1;
-
-/** 通知状态（1=进行中 2=成功 3=失败） */
-export type NotificationStatus = 1 | 2 | 3;
+import type { NotificationResponseData } from "./dto";
 
 /** scan 类型通知内容（message JSON 对象） */
 export interface ScanNotificationMessage {
@@ -14,14 +10,9 @@ export interface ScanNotificationMessage {
 }
 
 /**
- * 通用通知（对应后端 dto.NotificationResponseData）
- * message 为 JSON 对象，字段按类型自定义
+ * 通用通知：字段来自 tygo 生成的 `NotificationResponseData`，
+ * 这里只把 `message` 从 `Record<string, any>` 收窄成 scan 的已知结构
  */
-export interface NotificationResource {
-  id: number;
-  type: NotificationType;
-  status: NotificationStatus;
+export type NotificationItem = Omit<NotificationResponseData, "message"> & {
   message: ScanNotificationMessage;
-  created_at: string;
-  updated_at: string;
-}
+};

@@ -1,8 +1,8 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Loader2, X } from "lucide-react";
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
 import z from "zod";
+import { toast } from "@/components/ui/toast";
 import { api } from "@/lib/api";
 
 interface Props {
@@ -21,9 +21,16 @@ export function RenameFolderDialog({ open, onClose, folder }: Props) {
   const [error, setError] = useState("");
   const queryClient = useQueryClient();
 
+  // 只在「打开弹框」或「换了要重命名的目录」时把输入框填成原名。
+  // ⚠️ 依赖里不能出现 folder 对象：父组件每次渲染都传一个新的 { id, name } 字面量，
+  // 依赖对象的话，父组件一重渲染（通知流、列表 refetch……）就会把用户正在输入的内容冲回原名。
+  // 拆成 id / name 两个原始值，值没变就不会重跑。
+  const folderId = folder?.id;
+  const folderName = folder?.name;
   useEffect(() => {
-    if (open && folder) setName(folder.name);
-  }, [open, folder]);
+    if (!open || folderId == null) return;
+    setName(folderName ?? "");
+  }, [open, folderId, folderName]);
 
   const mutation = useMutation({
     mutationFn: async (newName: string) => {
@@ -31,12 +38,17 @@ export function RenameFolderDialog({ open, onClose, folder }: Props) {
       return await api.put(`/folders/${folder.id}`, { name: newName });
     },
     onSuccess: ({ msg }) => {
-      toast.success(msg);
+      toast.add({ type: "success", description: msg });
       queryClient.invalidateQueries({ queryKey: ["folders"] });
       onClose();
     },
     onError: (err: Error) => {
-      toast.error("重命名失败", { description: err.message });
+      toast.add({
+        type: "error",
+        title: "重命名失败",
+        description: err.message,
+        priority: "high",
+      });
     },
   });
 

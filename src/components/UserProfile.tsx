@@ -10,13 +10,16 @@ import {
   User,
 } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
-import type { FolderResource } from "@/types/folder";
+import type {
+  FolderIndexResponseData,
+  UserShowResponseData,
+} from "@/types/dto";
 import { ConfirmDialog } from "@/components/dialogs/ConfirmDialog";
 import { MountConfigDialog } from "@/components/dialogs/MountConfigDialog";
 import { Button } from "@/components/ui/button";
+import { toast } from "@/components/ui/toast";
 import { api } from "@/lib/api";
-import { ScanLayoutEnum, type UserResource } from "@/types/user";
+import { ScanLayoutEnum } from "@/types/enums";
 
 interface UserProfileProps {
   onBack: () => void;
@@ -24,13 +27,14 @@ interface UserProfileProps {
 
 export function UserProfile({ onBack }: UserProfileProps) {
   const [configOpen, setConfigOpen] = useState(false);
-  const [deleteTarget, setDeleteTarget] = useState<FolderResource | null>(null);
+  const [deleteTarget, setDeleteTarget] =
+    useState<FolderIndexResponseData | null>(null);
 
   // 用户信息
   const { data: user } = useQuery({
     queryKey: ["user"],
     queryFn: async () => {
-      const res = await api.get<UserResource>("/user");
+      const res = await api.get<UserShowResponseData>("/user");
       return res.data;
     },
   });
@@ -40,7 +44,7 @@ export function UserProfile({ onBack }: UserProfileProps) {
   const { data: folders = [] } = useQuery({
     queryKey: ["folders"],
     queryFn: async () => {
-      const res = await api.get<FolderResource[]>("/folders");
+      const res = await api.get<FolderIndexResponseData[]>("/folders");
       return res.data;
     },
   });
@@ -54,12 +58,17 @@ export function UserProfile({ onBack }: UserProfileProps) {
       return await api.delete<unknown>(`/folders/mounts/${id}`);
     },
     onSuccess: () => {
-      toast.success("已删除挂载");
+      toast.add({ type: "success", description: "已删除挂载" });
       queryClient.invalidateQueries({ queryKey: ["folders"] });
       queryClient.invalidateQueries({ queryKey: ["pictures"] });
       queryClient.invalidateQueries({ queryKey: ["pictures", "stats"] });
     },
-    onError: (e: any) => toast.error(e.message || "删除失败"),
+    onError: (e: any) =>
+      toast.add({
+        type: "error",
+        description: e.message || "删除失败",
+        priority: "high",
+      }),
   });
 
   // 单个挂载目录扫描
@@ -68,11 +77,18 @@ export function UserProfile({ onBack }: UserProfileProps) {
       return await api.post<{ imported: number }>(`/folders/${id}/scan`);
     },
     onSuccess: (res) => {
-      toast.info(res.msg, {
-        description: "扫描任务已在后台执行",
+      toast.add({
+        type: "info",
+        title: "扫描任务已在后台执行",
+        description: res.msg,
       });
     },
-    onError: (e: any) => toast.error(e.message || "扫描失败"),
+    onError: (e: any) =>
+      toast.add({
+        type: "error",
+        description: e.message || "扫描失败",
+        priority: "high",
+      }),
   });
 
   return (
@@ -219,6 +235,11 @@ export function UserProfile({ onBack }: UserProfileProps) {
           confirmText="删除"
           cancelText="取消"
         />
+
+        {/* 版本号：构建期由 git tag 注入（vite define __APP_VERSION__）；本地 dev 也显示 */}
+        <p className="pt-2 pb-1 text-center text-xs text-muted-foreground select-text">
+          图库 {__APP_VERSION__}
+        </p>
       </div>
     </div>
   );

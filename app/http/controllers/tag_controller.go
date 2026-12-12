@@ -19,46 +19,42 @@ func NewTagController() *TagController {
 	}
 }
 
-// @Title 获取所有标签
+// Index 获取所有标签
 //
-// @Description 获取所有标签
-//
-// @Success 200 object dto.OkResponse[[]models.Tag] "成功响应"
-//
-// @Failure 400 object dto.BadRequestResponse "参数错误"
-//
-// @Failure 401 object dto.UnauthorizedResponse "鉴权失败"
-//
-// @Failure 500 object dto.InternalServerErrorResponse "服务端错误"
-//
-// @Resource 标签
-//
-// @Route /tags [GET]
+//	@Summary      获取所有标签
+//	@Description  获取所有标签
+//	@Tags         标签
+//	@Success 200 {object} dto.OkResponse[[]dto.TagItem] "成功响应"
+//	@Failure 400 {object} dto.BadRequestResponse "参数错误"
+//	@Failure 401 {object} dto.UnauthorizedResponse "鉴权失败"
+//	@Failure 500 {object} dto.InternalServerErrorResponse "服务端错误"
+//	@Router       /app/pichub/api/tags [get]
+//	@Security     UserIDAuth
 func (r *TagController) Index(ctx http.Context) http.Response {
 	var tags []models.Tag
 	if err := facades.Orm().Query().OrderBy("name").Find(&tags); err != nil {
 		return response.InternalServerError(ctx, "获取标签列表失败", "E1", err)
 	}
-	return response.Ok(ctx, "获取成功", tags)
+
+	items := make([]dto.TagItem, 0, len(tags))
+	for _, t := range tags {
+		items = append(items, dto.TagItem{ID: t.ID, Name: t.Name})
+	}
+	return response.Ok(ctx, "获取成功", items)
 }
 
-// @Title 创建标签
+// Store 创建标签
 //
-// @Description 创建标签
-//
-// @Param tag body dto.TagStoreRequest true "创建标签的请求参数"
-//
-// @Success 200 object dto.OkResponse[models.Tag] "成功响应"
-//
-// @Failure 400 object dto.BadRequestResponse "参数错误"
-//
-// @Failure 401 object dto.UnauthorizedResponse "鉴权失败"
-//
-// @Failure 500 object dto.InternalServerErrorResponse "服务端错误"
-//
-// @Resource 标签
-//
-// @Route /tags [POST]
+//	@Summary      创建标签
+//	@Description  创建标签
+//	@Tags         标签
+//	@Param        tag body dto.TagStoreRequest true "创建标签的请求参数"
+//	@Success 200 {object} dto.OkResponse[dto.TagItem] "成功响应"
+//	@Failure 400 {object} dto.BadRequestResponse "参数错误"
+//	@Failure 401 {object} dto.UnauthorizedResponse "鉴权失败"
+//	@Failure 500 {object} dto.InternalServerErrorResponse "服务端错误"
+//	@Router       /app/pichub/api/tags [post]
+//	@Security     UserIDAuth
 func (r *TagController) Store(ctx http.Context) http.Response {
 	validator, err := ctx.Request().Validate(map[string]any{
 		"name": "required|string|max_len:50",
@@ -90,26 +86,21 @@ func (r *TagController) Store(ctx http.Context) http.Response {
 		return response.InternalServerError(ctx, "创建标签失败", "E1", err)
 	}
 
-	return response.Ok(ctx, "创建成功", tag)
+	return response.Ok(ctx, "创建成功", dto.TagItem{ID: tag.ID, Name: tag.Name})
 }
 
-// @Title 删除标签
+// Destroy 删除标签
 //
-// @Description 删除标签
-//
-// @Param id path int true "标签ID" "1"
-//
-// @Success 200 object dto.OkResponse[models.Tag] "成功响应"
-//
-// @Failure 400 object dto.BadRequestResponse "参数错误"
-//
-// @Failure 401 object dto.UnauthorizedResponse "鉴权失败"
-//
-// @Failure 500 object dto.InternalServerErrorResponse "服务端错误"
-//
-// @Resource 标签
-//
-// @Route /tags/{id} [DELETE]
+//	@Summary      删除标签
+//	@Description  删除标签
+//	@Tags         标签
+//	@Param        id path int true "标签ID" example(1)
+//	@Success 200 {object} dto.OkResponse[dto.EmptyData] "成功响应"
+//	@Failure 400 {object} dto.BadRequestResponse "参数错误"
+//	@Failure 401 {object} dto.UnauthorizedResponse "鉴权失败"
+//	@Failure 500 {object} dto.InternalServerErrorResponse "服务端错误"
+//	@Router       /app/pichub/api/tags/{id} [delete]
+//	@Security     UserIDAuth
 func (r *TagController) Destroy(ctx http.Context) http.Response {
 	id := ctx.Request().RouteInt("id")
 	var tag models.Tag

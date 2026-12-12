@@ -1,5 +1,4 @@
 import { useState, useEffect } from "react";
-import { toast } from "sonner";
 
 interface AuthImageProps extends React.ImgHTMLAttributes<HTMLImageElement> {
   src: string;
@@ -25,14 +24,11 @@ export function AuthImage({ src, alt, ...props }: AuthImageProps) {
           headers,
         });
 
-        if (!res.ok) throw new Error("图片加载失败");
-
-        // 🌟 2. 转换成 Blob 数据
-        const blob = await res.blob();
-        currentObjectUrl = URL.createObjectURL(blob);
-        setBlobUrl(currentObjectUrl);
-      } catch (err: any) {
-        toast.error(err.message || "获取目录失败");
+        if (res.ok) {
+          const blob = await res.blob();
+          currentObjectUrl = URL.createObjectURL(blob);
+          setBlobUrl(currentObjectUrl);
+        }
       } finally {
         setLoading(false);
       }

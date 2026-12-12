@@ -1,0 +1,2059 @@
+components:
+  schemas:
+    dto.BadRequestResponse:
+      properties:
+        data:
+          additionalProperties:
+            additionalProperties:
+              type: string
+            type: object
+          description: 字段级校验错误，形如 {"name":{"required":"..."}}；对象示例 swag 解析不了，只留类型
+          title: 响应数据
+          type: object
+        msg:
+          description: 响应消息
+          example: 参数错误
+          title: 响应消息
+          type: string
+      required:
+      - data
+      - msg
+      type: object
+    dto.EmptyData:
+      type: object
+    dto.FolderIndexResponseData:
+      properties:
+        id:
+          description: 目录ID
+          example: 1
+          title: 目录ID
+          type: integer
+        name:
+          description: 目录名
+          example: 个人资料
+          maxLength: 50
+          title: 目录名
+          type: string
+        parent_id:
+          description: 目录父级ID
+          example: 0
+          title: 目录父级ID
+          type: integer
+        path:
+          description: 挂载路径，非空表示该目录为挂载目录
+          example: /volume1/pichub
+          title: 挂载路径
+          type: string
+        picture_count:
+          description: 目录下图片数量
+          example: 12
+          title: 目录下图片数量
+          type: integer
+        scan_layout:
+          description: 扫描布局：1-按原目录布局，2-平铺扫描
+          example: 1
+          title: 扫描布局
+          type: integer
+          enum:
+          - 1
+          - 2
+          x-apifox-enum:
+            - value: 1
+              name: ''
+              description: 按原目录布局
+            - value: 2
+              name: ''
+              description: 平铺扫描
+      required:
+      - id
+      - name
+      - parent_id
+      - path
+      - picture_count
+      - scan_layout
+      type: object
+    dto.FolderMountItem:
+      properties:
+        folder_id:
+          description: 对应应用内目录的 ID，不允许为根目录
+          example: 3
+          title: 对应目录ID
+          type: integer
+        path:
+          description: 挂载路径，只能是绝对路径
+          example: /volume1/pichub
+          title: 挂载路径
+          type: string
+        scan_layout:
+          description: 扫描布局：1-按原目录布局，2-平铺扫描
+          example: 1
+          title: 扫描布局
+          type: integer
+          enum:
+          - 1
+          - 2
+          x-apifox-enum:
+            - value: 1
+              name: ''
+              description: 按原目录布局
+            - value: 2
+              name: ''
+              description: 平铺扫描
+      required:
+      - folder_id
+      - path
+      - scan_layout
+      type: object
+    dto.FolderRenameRequest:
+      properties:
+        name:
+          description: 目录名
+          example: 新的目录名
+          form: name
+          maxLength: 50
+          title: 目录名
+          type: string
+      required:
+      - name
+      type: object
+    dto.FolderStoreRequest:
+      properties:
+        name:
+          description: 目录名
+          example: 个人资料
+          form: name
+          maxLength: 50
+          title: 目录名
+          type: string
+        parent_id:
+          description: 目录父级ID，没有父级可以不传或传 0
+          example: 0
+          form: parent_id
+          title: 目录父级ID
+          type: integer
+      required:
+      - name
+      type: object
+    dto.FolderStoreResponseData:
+      properties:
+        id:
+          description: 目录ID
+          example: 1
+          title: 目录ID
+          type: integer
+        name:
+          description: 目录名
+          example: 个人资料
+          maxLength: 50
+          title: 目录名
+          type: string
+        parent_id:
+          description: 目录父级ID
+          example: 0
+          title: 目录父级ID
+          type: integer
+      required:
+      - id
+      - name
+      - parent_id
+      type: object
+    dto.InternalServerErrorResponse:
+      properties:
+        msg:
+          description: 响应消息
+          example: 检索数据失败失败[E1]
+          title: 响应消息
+          type: string
+      required:
+      - msg
+      type: object
+    dto.NotificationResponseData:
+      properties:
+        created_at:
+          description: 创建时间
+          example: "2026-08-29 14:00:00"
+          title: 创建时间
+          type: string
+        id:
+          description: 通知ID
+          example: 1
+          title: 通知ID
+          type: integer
+        message:
+          additionalProperties: {}
+          description: 通知内容，JSON 对象，各类型自定义字段
+          title: 通知内容
+          type: object
+        status:
+          description: 通知状态：1-进行中，2-成功，3-失败
+          example: 1
+          title: 通知状态
+          type: integer
+          enum:
+          - 1
+          - 2
+          - 3
+          x-apifox-enum:
+            - value: 1
+              name: ''
+              description: 进行中
+            - value: 2
+              name: ''
+              description: 成功
+            - value: 3
+              name: ''
+              description: 失败
+        type:
+          description: 通知类型：1-扫描
+          example: 1
+          title: 通知类型
+          type: integer
+        updated_at:
+          description: 更新时间
+          example: "2026-08-29 14:00:05"
+          title: 更新时间
+          type: string
+      required:
+      - created_at
+      - id
+      - status
+      - type
+      - updated_at
+      type: object
+    dto.OkPictureTrashItemResponse:
+      properties:
+        data:
+          description: 响应数据
+          items:
+            $ref: '#/components/schemas/dto.PictureTrashItem'
+          title: 响应数据
+          type: array
+          uniqueItems: false
+        msg:
+          description: 响应消息
+          example: 操作成功
+          title: 响应消息
+          type: string
+      required:
+      - data
+      - msg
+      type: object
+    dto.OkResponse-array_dto_FolderIndexResponseData:
+      properties:
+        data:
+          description: 响应数据
+          items:
+            $ref: '#/components/schemas/dto.FolderIndexResponseData'
+          type: array
+          uniqueItems: false
+        msg:
+          description: 响应消息
+          example: 操作成功
+          type: string
+      required:
+      - data
+      - msg
+      type: object
+    dto.OkResponse-array_dto_NotificationResponseData:
+      properties:
+        data:
+          description: 响应数据
+          items:
+            $ref: '#/components/schemas/dto.NotificationResponseData'
+          type: array
+          uniqueItems: false
+        msg:
+          description: 响应消息
+          example: 操作成功
+          type: string
+      required:
+      - data
+      - msg
+      type: object
+    dto.OkResponse-array_dto_TagItem:
+      properties:
+        data:
+          description: 响应数据
+          items:
+            $ref: '#/components/schemas/dto.TagItem'
+          type: array
+          uniqueItems: false
+        msg:
+          description: 响应消息
+          example: 操作成功
+          type: string
+      required:
+      - data
+      - msg
+      type: object
+    dto.OkResponse-dto_EmptyData:
+      properties:
+        data:
+          $ref: '#/components/schemas/dto.EmptyData'
+          description: 响应数据
+        msg:
+          description: 响应消息
+          example: 操作成功
+          type: string
+      required:
+      - data
+      - msg
+      type: object
+    dto.OkResponse-dto_FolderMountItem:
+      properties:
+        data:
+          $ref: '#/components/schemas/dto.FolderMountItem'
+          description: 响应数据
+        msg:
+          description: 响应消息
+          example: 操作成功
+          type: string
+      required:
+      - data
+      - msg
+      type: object
+    dto.OkResponse-dto_FolderStoreResponseData:
+      properties:
+        data:
+          $ref: '#/components/schemas/dto.FolderStoreResponseData'
+          description: 响应数据
+        msg:
+          description: 响应消息
+          example: 操作成功
+          type: string
+      required:
+      - data
+      - msg
+      type: object
+    dto.OkResponse-dto_PictureBatchResponseData:
+      properties:
+        data:
+          $ref: '#/components/schemas/dto.PictureBatchResponseData'
+          description: 响应数据
+        msg:
+          description: 响应消息
+          example: 操作成功
+          type: string
+      required:
+      - data
+      - msg
+      type: object
+    dto.OkResponse-dto_PictureDeleteTrashResponseData:
+      properties:
+        data:
+          $ref: '#/components/schemas/dto.PictureDeleteTrashResponseData'
+          description: 响应数据
+        msg:
+          description: 响应消息
+          example: 操作成功
+          type: string
+      required:
+      - data
+      - msg
+      type: object
+    dto.OkResponse-dto_PictureIndexResponseData:
+      properties:
+        data:
+          $ref: '#/components/schemas/dto.PictureIndexResponseData'
+          description: 响应数据
+        msg:
+          description: 响应消息
+          example: 操作成功
+          type: string
+      required:
+      - data
+      - msg
+      type: object
+    dto.OkResponse-dto_PictureStatsResponseData:
+      properties:
+        data:
+          $ref: '#/components/schemas/dto.PictureStatsResponseData'
+          description: 响应数据
+        msg:
+          description: 响应消息
+          example: 操作成功
+          type: string
+      required:
+      - data
+      - msg
+      type: object
+    dto.OkResponse-dto_PictureStoreResponseData:
+      properties:
+        data:
+          $ref: '#/components/schemas/dto.PictureStoreResponseData'
+          description: 响应数据
+        msg:
+          description: 响应消息
+          example: 操作成功
+          type: string
+      required:
+      - data
+      - msg
+      type: object
+    dto.OkResponse-dto_PictureToggleStarResponseData:
+      properties:
+        data:
+          $ref: '#/components/schemas/dto.PictureToggleStarResponseData'
+          description: 响应数据
+        msg:
+          description: 响应消息
+          example: 操作成功
+          type: string
+      required:
+      - data
+      - msg
+      type: object
+    dto.OkResponse-dto_TagItem:
+      properties:
+        data:
+          $ref: '#/components/schemas/dto.TagItem'
+          description: 响应数据
+        msg:
+          description: 响应消息
+          example: 操作成功
+          type: string
+      required:
+      - data
+      - msg
+      type: object
+    dto.OkResponse-dto_UserShowResponseData:
+      properties:
+        data:
+          $ref: '#/components/schemas/dto.UserShowResponseData'
+          description: 响应数据
+        msg:
+          description: 响应消息
+          example: 操作成功
+          type: string
+      required:
+      - data
+      - msg
+      type: object
+    dto.PictureBatchMoveRequest:
+      properties:
+        folder_id:
+          description: 目标目录ID
+          example: 5
+          title: 目标目录ID
+          type: integer
+        ids:
+          description: 要移动的图片ID，至少 1 个
+          example:
+          - 1
+          - 2
+          - 3
+          items:
+            type: integer
+          title: 图片ID列表
+          type: array
+          uniqueItems: false
+      required:
+      - folder_id
+      - ids
+      type: object
+    dto.PictureBatchRequest:
+      properties:
+        ids:
+          description: 要批量操作的图片ID，至少 1 个
+          example:
+          - 1
+          - 2
+          - 3
+          items:
+            type: integer
+          title: 图片ID列表
+          type: array
+          uniqueItems: false
+      required:
+      - ids
+      type: object
+    dto.PictureBatchResponseData:
+      properties:
+        count:
+          description: 操作成功的图片数量
+          example: 3
+          title: 操作成功的图片数量
+          type: integer
+      required:
+      - count
+      type: object
+    dto.PictureDeleteTrashResponseData:
+      properties:
+        count:
+          description: 清空回收站图片的总数
+          example: 45
+          title: 清空数量
+          type: integer
+      required:
+      - count
+      type: object
+    dto.PictureIndexItem:
+      properties:
+        date:
+          description: 日期，形如 2026-08-08
+          example: "2026-08-08"
+          format: date
+          title: 日期
+          type: string
+        file_url:
+          description: 图片地址
+          example: /app/pichub/api/pictures/1/file
+          title: 图片地址
+          type: string
+        folder_id:
+          description: 所属目录ID
+          example: 1
+          title: 所属目录ID
+          type: integer
+        id:
+          description: 图片ID
+          example: 1
+          title: 图片ID
+          type: integer
+        size:
+          description: 图片大小，单位：字节（B）
+          example: 1578
+          title: 图片大小
+          type: integer
+        starred:
+          description: 是否已收藏
+          title: 是否已收藏
+          type: boolean
+        tags:
+          description: 标签名称列表
+          example:
+          - 证件
+          - 合影
+          items:
+            type: string
+          title: 标签
+          type: array
+          uniqueItems: false
+        thumb_url:
+          description: 缩略图地址
+          example: /app/pichub/api/pictures/1/thumbnail
+          title: 缩略图地址
+          type: string
+        title:
+          description: 图片标题
+          example: 证件照
+          title: 图片标题
+          type: string
+        type:
+          description: 图片类型：1-jpg，2-png，3-fig，4-webp，5-bmp
+          enum:
+          - 1
+          - 2
+          - 3
+          - 4
+          - 5
+          example: 1
+          title: 图片类型
+          type: integer
+      required:
+      - date
+      - file_url
+      - folder_id
+      - id
+      - size
+      - starred
+      - tags
+      - thumb_url
+      - title
+      - type
+      type: object
+    dto.PictureIndexResponseData:
+      properties:
+        items:
+          description: 图片数据
+          items:
+            $ref: '#/components/schemas/dto.PictureIndexItem'
+          title: 图片数据
+          type: array
+          uniqueItems: false
+        page:
+          description: 当前页数
+          example: 1
+          minimum: 1
+          title: 当前页数
+          type: integer
+        total:
+          description: 图片总数
+          example: 100
+          title: 图片总数
+          type: integer
+      required:
+      - items
+      - page
+      - total
+      type: object
+    dto.PictureStatsResponseData:
+      properties:
+        recent:
+          description: 统计最近上传图片的总数
+          example: 5
+          title: 最近上传图片总数
+          type: integer
+        starred:
+          description: 统计收藏图片的总数
+          example: 20
+          title: 收藏图片总数
+          type: integer
+        total:
+          description: 统计所有图片的总数
+          example: 100
+          title: 所有图片总数
+          type: integer
+        trash:
+          description: 统计回收站图片的总数
+          example: 12
+          title: 回收站图片总数
+          type: integer
+      required:
+      - recent
+      - starred
+      - total
+      - trash
+      type: object
+    dto.PictureStoreResponseData:
+      properties:
+        path:
+          description: 图片在存储盘上的相对路径
+          example: 2026/08/uuid.jpg
+          title: 图片路径
+          type: string
+      required:
+      - path
+      type: object
+    dto.PictureToggleStarResponseData:
+      properties:
+        starred:
+          description: 切换后的收藏状态
+          example: true
+          title: 切换成的收藏状态
+          type: boolean
+      required:
+      - starred
+      type: object
+    dto.PictureTrashItem:
+      properties:
+        date:
+          description: 日期，形如 2026-08-08
+          example: "2026-08-08"
+          format: date
+          title: 日期
+          type: string
+        deleted_at:
+          description: 删除时间
+          example: "2026-08-08"
+          format: date
+          title: 删除时间
+          type: string
+        file_url:
+          description: 图片地址
+          example: /app/pichub/api/pictures/1/file
+          title: 图片地址
+          type: string
+        folder_id:
+          description: 所属目录ID
+          example: 1
+          title: 所属目录ID
+          type: integer
+        id:
+          description: 图片ID
+          example: 1
+          title: 图片ID
+          type: integer
+        size:
+          description: 图片大小，单位：字节（B）
+          example: 1578
+          title: 图片大小
+          type: integer
+        starred:
+          description: 是否已收藏
+          title: 是否已收藏
+          type: boolean
+        tags:
+          description: 标签名称列表
+          example:
+          - 证件
+          - 合影
+          items:
+            type: string
+          title: 标签
+          type: array
+          uniqueItems: false
+        thumb_url:
+          description: 缩略图地址
+          example: /app/pichub/api/pictures/1/thumbnail
+          title: 缩略图地址
+          type: string
+        title:
+          description: 图片标题
+          example: 证件照
+          title: 图片标题
+          type: string
+        type:
+          description: 图片类型：1-jpg，2-png，3-fig，4-webp，5-bmp
+          enum:
+          - 1
+          - 2
+          - 3
+          - 4
+          - 5
+          example: 1
+          title: 图片类型
+          type: integer
+      required:
+      - date
+      - deleted_at
+      - file_url
+      - folder_id
+      - id
+      - size
+      - starred
+      - tags
+      - thumb_url
+      - title
+      - type
+      type: object
+    dto.PictureUpdateRequest:
+      properties:
+        folder_id:
+          description: 所属文件夹ID
+          example: 1
+          title: 所属文件夹ID
+          type: integer
+        id:
+          description: 要修改的图片ID
+          example: 1
+          title: 要修改的图片ID
+          type: integer
+        tag_ids:
+          description: 图片标签ID
+          example:
+          - 1
+          - 2
+          items:
+            type: integer
+          title: 图片标签ID
+          type: array
+          uniqueItems: false
+        title:
+          description: 图片标题
+          example: 证件照
+          title: 图片标题
+          type: string
+      required:
+      - folder_id
+      - id
+      - title
+      type: object
+    dto.TagItem:
+      properties:
+        id:
+          description: 标签ID
+          example: 1
+          title: 标签ID
+          type: integer
+        name:
+          description: 标签名
+          example: 证件
+          maxLength: 50
+          title: 标签名
+          type: string
+      required:
+      - id
+      - name
+      type: object
+    dto.TagStoreRequest:
+      properties:
+        name:
+          description: 标签名
+          example: 证件
+          maxLength: 50
+          title: 标签名
+          type: string
+      required:
+      - name
+      type: object
+    dto.UnauthorizedResponse:
+      properties:
+        msg:
+          description: 响应消息
+          example: 身份验证失败[E1]
+          title: 响应消息
+          type: string
+      required:
+      - msg
+      type: object
+    dto.UserShowResponseData:
+      properties:
+        is_admin:
+          description: 是否是管理员
+          example: true
+          title: 是否是管理员
+          type: boolean
+        user_id:
+          description: 飞牛用户ID
+          example: 1000
+          title: 飞牛用户ID
+          type: integer
+        user_name:
+          description: 飞牛用户名
+          example: admin
+          title: 飞牛用户名
+          type: string
+      required:
+      - is_admin
+      - user_id
+      - user_name
+      type: object
+  securitySchemes:
+    UserIDAuth:
+      description: '飞牛网关注入的用户 ID；X-Trim-Userid: 0 视为未登录并被拒绝'
+      in: header
+      name: X-Trim-Userid
+      type: apiKey
+externalDocs:
+  description: ""
+  url: ""
+info:
+  description: |-
+    专为飞牛云 (fnOS) 打造的独立第三方素材与资料图片管理工具。
+    所有 JSON 接口都在 /app/pichub/api 下；请求需带飞牛注入的身份请求头。
+  title: PicHub API
+  version: 1.2.0
+openapi: 3.1.0
+paths:
+  /app/pichub/api/folders:
+    get:
+      description: 获取当前用户创建的目录列表
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.OkResponse-array_dto_FolderIndexResponseData'
+          description: 成功响应
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.UnauthorizedResponse'
+          description: 鉴权失败
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.InternalServerErrorResponse'
+          description: 服务端错误
+      security:
+      - UserIDAuth: []
+      summary: 获取目录列表
+      tags:
+      - 目录
+    post:
+      description: 添加目录；若父级为挂载目录，则同步在真实文件系统中创建对应目录
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/dto.FolderStoreRequest'
+              description: 创建目录的请求参数
+              summary: folder
+        description: 创建目录的请求参数
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.OkResponse-dto_FolderStoreResponseData'
+          description: 成功响应
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.BadRequestResponse'
+          description: 参数错误
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.UnauthorizedResponse'
+          description: 鉴权失败
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.InternalServerErrorResponse'
+          description: 服务端错误
+      security:
+      - UserIDAuth: []
+      summary: 添加目录
+      tags:
+      - 目录
+  /app/pichub/api/folders/{id}:
+    delete:
+      description: 删除指定目录及其所有下级目录；仅当该目录（含下级目录）下没有任何图片（含回收站）时才能删除。若目录为挂载目录，会尝试删除实际目录（仅实际为空时删除）
+      parameters:
+      - description: 目录ID
+        example: 3
+        in: path
+        name: id
+        required: true
+        schema:
+          type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.OkResponse-dto_EmptyData'
+          description: 成功响应
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.BadRequestResponse'
+          description: 参数错误
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.UnauthorizedResponse'
+          description: 鉴权失败
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.InternalServerErrorResponse'
+          description: 服务端错误
+      security:
+      - UserIDAuth: []
+      summary: 删除目录
+      tags:
+      - 目录
+    put:
+      description: 重命名指定目录
+      parameters:
+      - description: 目录ID
+        example: 3
+        in: path
+        name: id
+        required: true
+        schema:
+          type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/dto.FolderRenameRequest'
+              description: 重命名目录的请求参数
+              summary: request
+        description: 重命名目录的请求参数
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.OkResponse-dto_FolderStoreResponseData'
+          description: 成功响应
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.BadRequestResponse'
+          description: 参数错误
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.UnauthorizedResponse'
+          description: 鉴权失败
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.InternalServerErrorResponse'
+          description: 服务端错误
+      security:
+      - UserIDAuth: []
+      summary: 重命名目录
+      tags:
+      - 目录
+  /app/pichub/api/folders/{id}/scan:
+    post:
+      description: 扫描指定挂载目录并导入其中的图片
+      parameters:
+      - description: 目录ID
+        example: 3
+        in: path
+        name: id
+        required: true
+        schema:
+          type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.OkResponse-dto_EmptyData'
+          description: 成功响应
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.BadRequestResponse'
+          description: 参数错误
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.UnauthorizedResponse'
+          description: 鉴权失败
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.InternalServerErrorResponse'
+          description: 服务端错误
+      security:
+      - UserIDAuth: []
+      summary: 扫描挂载目录
+      tags:
+      - 目录
+  /app/pichub/api/folders/mounts:
+    post:
+      description: 为指定目录设置挂载路径与扫描布局（单个挂载）；仅未挂载且为空的目录可挂载，挂载路径不能重复，且不能为系统默认图片目录及其子目录
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/dto.FolderMountItem'
+              description: 新增挂载目录的请求
+              summary: request
+        description: 新增挂载目录的请求
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.OkResponse-dto_FolderMountItem'
+          description: 成功响应
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.BadRequestResponse'
+          description: 参数错误
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.UnauthorizedResponse'
+          description: 鉴权失败
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.InternalServerErrorResponse'
+          description: 服务端错误
+      security:
+      - UserIDAuth: []
+      summary: 新增挂载目录
+      tags:
+      - 目录
+  /app/pichub/api/folders/mounts/{id}:
+    delete:
+      description: 清除指定目录的挂载配置（挂载路径与扫描布局置空，删除缩略图）
+      parameters:
+      - description: 目录ID
+        example: 3
+        in: path
+        name: id
+        required: true
+        schema:
+          type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.OkResponse-dto_EmptyData'
+          description: 成功响应
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.BadRequestResponse'
+          description: 参数错误
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.UnauthorizedResponse'
+          description: 鉴权失败
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.InternalServerErrorResponse'
+          description: 服务端错误
+      security:
+      - UserIDAuth: []
+      summary: 删除挂载目录
+      tags:
+      - 目录
+  /app/pichub/api/notifications:
+    delete:
+      description: 清空当前用户的全部通知
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.OkResponse-dto_EmptyData'
+          description: 成功响应
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.UnauthorizedResponse'
+          description: 鉴权失败
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.InternalServerErrorResponse'
+          description: 服务端错误
+      security:
+      - UserIDAuth: []
+      summary: 清空通知
+      tags:
+      - 通知
+    get:
+      description: 获取当前用户最近的通知列表
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.OkResponse-array_dto_NotificationResponseData'
+          description: 成功响应
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.UnauthorizedResponse'
+          description: 鉴权失败
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.InternalServerErrorResponse'
+          description: 服务端错误
+      security:
+      - UserIDAuth: []
+      summary: 通知列表
+      tags:
+      - 通知
+  /app/pichub/api/notifications/stream:
+    get:
+      description: '通过 Server-Sent Events 实时推送当前用户的通知。连接建立后立即推送一次通知快照，之后每秒推送一次（event:
+        scan，data 为 {msg,data:[...]}）'
+      responses:
+        "200":
+          content:
+            text/event-stream:
+              schema:
+                type: string
+          description: '事件流：event: scan / data: {msg,data:[...]}'
+        "401":
+          content:
+            text/event-stream:
+              schema:
+                $ref: '#/components/schemas/dto.UnauthorizedResponse'
+          description: 鉴权失败
+        "500":
+          content:
+            text/event-stream:
+              schema:
+                $ref: '#/components/schemas/dto.InternalServerErrorResponse'
+          description: 服务端错误
+      security:
+      - UserIDAuth: []
+      summary: 通知实时推送（SSE）
+      tags:
+      - 通知
+  /app/pichub/api/pictures:
+    get:
+      description: 获取当前用户上传的图列表
+      parameters:
+      - description: 页数
+        example: 1
+        in: query
+        name: page
+        required: true
+        schema:
+          type: integer
+      - description: 每页显示数
+        example: 100
+        in: query
+        name: limit
+        required: true
+        schema:
+          type: integer
+      - description: 排序字段
+        example: name
+        in: query
+        name: sort_by
+        required: true
+        schema:
+          type: string
+      - description: 排序方式
+        example: asc
+        in: query
+        name: sort_order
+        required: true
+        schema:
+          type: string
+      - description: 是否已收藏
+        example: true
+        in: query
+        name: starred
+        schema:
+          type: boolean
+      - description: 目录ID，会获取到此目录ID及其所有下级目录的全部图片
+        example: 1
+        in: query
+        name: folder_id
+        schema:
+          type: integer
+      - description: 查看最近几天添加的图片
+        example: 7
+        in: query
+        name: within_days
+        schema:
+          type: integer
+      - description: 关键字搜索
+        example: 证件照
+        in: query
+        name: search
+        schema:
+          type: string
+      - description: 标签ID，多个用逗号分隔，如 1,2
+        in: query
+        name: tag_ids
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.OkResponse-dto_PictureIndexResponseData'
+          description: 成功响应
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.BadRequestResponse'
+          description: 参数错误
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.UnauthorizedResponse'
+          description: 鉴权失败
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.InternalServerErrorResponse'
+          description: 服务端错误
+      security:
+      - UserIDAuth: []
+      summary: 获取图片列表
+      tags:
+      - 图片
+    post:
+      description: 添加图片
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              properties:
+                folder_id:
+                  description: 所属文件夹ID
+                  example: 1
+                  type: integer
+                image:
+                  description: 上传的图片
+                  format: binary
+                  type: string
+                tag_ids:
+                  description: 关联的标签ID
+                  example: "1"
+                  type: string
+                title:
+                  description: 图片标题
+                  example: 证件照
+                  type: string
+              required:
+              - image
+              - title
+              - folder_id
+              type: object
+        description: 上传的图片
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.OkResponse-dto_PictureStoreResponseData'
+          description: 成功响应
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.BadRequestResponse'
+          description: 参数错误
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.UnauthorizedResponse'
+          description: 鉴权失败
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.InternalServerErrorResponse'
+          description: 服务端错误
+      security:
+      - UserIDAuth: []
+      summary: 添加图片
+      tags:
+      - 图片
+  /app/pichub/api/pictures/{id}:
+    delete:
+      description: 删除图片
+      parameters:
+      - description: 图片ID
+        example: 1
+        in: path
+        name: id
+        required: true
+        schema:
+          type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.OkResponse-dto_EmptyData'
+          description: 成功响应
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.UnauthorizedResponse'
+          description: 鉴权失败
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.InternalServerErrorResponse'
+          description: 服务端错误
+      security:
+      - UserIDAuth: []
+      summary: 删除图片
+      tags:
+      - 图片
+    put:
+      description: 修改图片信息
+      parameters:
+      - description: 图片ID
+        example: 1
+        in: path
+        name: id
+        required: true
+        schema:
+          type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/dto.PictureUpdateRequest'
+              description: 修改图片信息的请求
+              summary: picture
+        description: 修改图片信息的请求
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.OkResponse-dto_EmptyData'
+          description: 成功响应
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.UnauthorizedResponse'
+          description: 鉴权失败
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.InternalServerErrorResponse'
+          description: 服务端错误
+      security:
+      - UserIDAuth: []
+      summary: 修改图片信息
+      tags:
+      - 图片
+  /app/pichub/api/pictures/{id}/file:
+    get:
+      description: 获取图片
+      parameters:
+      - description: 图片ID
+        example: 1
+        in: path
+        name: id
+        required: true
+        schema:
+          type: integer
+      responses:
+        "200":
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+          description: 图片二进制
+        "400":
+          content:
+            application/octet-stream:
+              schema:
+                $ref: '#/components/schemas/dto.BadRequestResponse'
+          description: 参数错误
+        "401":
+          content:
+            application/octet-stream:
+              schema:
+                $ref: '#/components/schemas/dto.UnauthorizedResponse'
+          description: 鉴权失败
+        "500":
+          content:
+            application/octet-stream:
+              schema:
+                $ref: '#/components/schemas/dto.InternalServerErrorResponse'
+          description: 服务端错误
+      security:
+      - UserIDAuth: []
+      summary: 获取图片
+      tags:
+      - 图片
+  /app/pichub/api/pictures/{id}/force:
+    delete:
+      description: 彻底删除图片
+      parameters:
+      - description: 图片ID
+        example: 1
+        in: path
+        name: id
+        required: true
+        schema:
+          type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.OkResponse-dto_EmptyData'
+          description: 成功响应
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.UnauthorizedResponse'
+          description: 鉴权失败
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.InternalServerErrorResponse'
+          description: 服务端错误
+      security:
+      - UserIDAuth: []
+      summary: 彻底删除图片
+      tags:
+      - 图片
+  /app/pichub/api/pictures/{id}/restore:
+    put:
+      description: 从回收站恢复图片
+      parameters:
+      - description: 图片ID
+        example: 1
+        in: path
+        name: id
+        required: true
+        schema:
+          type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.OkResponse-dto_EmptyData'
+          description: 成功响应
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.UnauthorizedResponse'
+          description: 鉴权失败
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.InternalServerErrorResponse'
+          description: 服务端错误
+      security:
+      - UserIDAuth: []
+      summary: 从回收站恢复图片
+      tags:
+      - 图片
+  /app/pichub/api/pictures/{id}/star:
+    put:
+      description: 切换收藏状态
+      parameters:
+      - description: 图片ID
+        example: 1
+        in: path
+        name: id
+        required: true
+        schema:
+          type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.OkResponse-dto_PictureToggleStarResponseData'
+          description: 成功响应
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.BadRequestResponse'
+          description: 参数错误
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.UnauthorizedResponse'
+          description: 鉴权失败
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.InternalServerErrorResponse'
+          description: 服务端错误
+      security:
+      - UserIDAuth: []
+      summary: 切换收藏状态
+      tags:
+      - 图片
+  /app/pichub/api/pictures/{id}/thumbnail:
+    get:
+      description: 获取缩略图
+      parameters:
+      - description: 缩略图ID
+        example: 1
+        in: path
+        name: id
+        required: true
+        schema:
+          type: integer
+      responses:
+        "200":
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+          description: 缩略图二进制
+        "400":
+          content:
+            application/octet-stream:
+              schema:
+                $ref: '#/components/schemas/dto.BadRequestResponse'
+          description: 参数错误
+        "401":
+          content:
+            application/octet-stream:
+              schema:
+                $ref: '#/components/schemas/dto.UnauthorizedResponse'
+          description: 鉴权失败
+        "500":
+          content:
+            application/octet-stream:
+              schema:
+                $ref: '#/components/schemas/dto.InternalServerErrorResponse'
+          description: 服务端错误
+      security:
+      - UserIDAuth: []
+      summary: 获取缩略图
+      tags:
+      - 图片
+  /app/pichub/api/pictures/batch:
+    delete:
+      description: 将选中的图片批量移入回收站（软删除）
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/dto.PictureBatchRequest'
+              description: 批量删除的请求
+              summary: request
+        description: 批量删除的请求
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.OkResponse-dto_PictureBatchResponseData'
+          description: 成功响应
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.BadRequestResponse'
+          description: 参数错误
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.UnauthorizedResponse'
+          description: 鉴权失败
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.InternalServerErrorResponse'
+          description: 服务端错误
+      security:
+      - UserIDAuth: []
+      summary: 批量删除图片
+      tags:
+      - 图片
+  /app/pichub/api/pictures/batch/download:
+    post:
+      description: 将选中的图片打包为 zip 压缩包并下载
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/dto.PictureBatchRequest'
+              description: 批量下载的请求
+              summary: request
+        description: 批量下载的请求
+        required: true
+      responses:
+        "200":
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+          description: zip 压缩包二进制
+        "400":
+          content:
+            application/octet-stream:
+              schema:
+                $ref: '#/components/schemas/dto.BadRequestResponse'
+          description: 参数错误
+        "401":
+          content:
+            application/octet-stream:
+              schema:
+                $ref: '#/components/schemas/dto.UnauthorizedResponse'
+          description: 鉴权失败
+        "500":
+          content:
+            application/octet-stream:
+              schema:
+                $ref: '#/components/schemas/dto.InternalServerErrorResponse'
+          description: 服务端错误
+      security:
+      - UserIDAuth: []
+      summary: 批量下载图片
+      tags:
+      - 图片
+  /app/pichub/api/pictures/batch/move:
+    put:
+      description: 将选中的图片批量移动到指定目录
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/dto.PictureBatchMoveRequest'
+              description: 批量移动的请求
+              summary: request
+        description: 批量移动的请求
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.OkResponse-dto_PictureBatchResponseData'
+          description: 成功响应
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.BadRequestResponse'
+          description: 参数错误
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.UnauthorizedResponse'
+          description: 鉴权失败
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.InternalServerErrorResponse'
+          description: 服务端错误
+      security:
+      - UserIDAuth: []
+      summary: 批量移动图片
+      tags:
+      - 图片
+  /app/pichub/api/pictures/batch/star:
+    put:
+      description: 将选中的图片批量设为已收藏
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/dto.PictureBatchRequest'
+              description: 批量收藏的请求
+              summary: request
+        description: 批量收藏的请求
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.OkResponse-dto_PictureBatchResponseData'
+          description: 成功响应
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.BadRequestResponse'
+          description: 参数错误
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.UnauthorizedResponse'
+          description: 鉴权失败
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.InternalServerErrorResponse'
+          description: 服务端错误
+      security:
+      - UserIDAuth: []
+      summary: 批量收藏图片
+      tags:
+      - 图片
+  /app/pichub/api/pictures/batch/unstar:
+    put:
+      description: 将选中的图片批量取消收藏
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/dto.PictureBatchRequest'
+              description: 批量取消收藏的请求
+              summary: request
+        description: 批量取消收藏的请求
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.OkResponse-dto_PictureBatchResponseData'
+          description: 成功响应
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.BadRequestResponse'
+          description: 参数错误
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.UnauthorizedResponse'
+          description: 鉴权失败
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.InternalServerErrorResponse'
+          description: 服务端错误
+      security:
+      - UserIDAuth: []
+      summary: 批量取消收藏图片
+      tags:
+      - 图片
+  /app/pichub/api/pictures/stats:
+    get:
+      description: 获取图片统计
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.OkResponse-dto_PictureStatsResponseData'
+          description: 成功响应
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.BadRequestResponse'
+          description: 参数错误
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.UnauthorizedResponse'
+          description: 鉴权失败
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.InternalServerErrorResponse'
+          description: 服务端错误
+      security:
+      - UserIDAuth: []
+      summary: 图片统计
+      tags:
+      - 图片
+  /app/pichub/api/pictures/trash:
+    delete:
+      description: 清空回收站图片
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.OkResponse-dto_PictureDeleteTrashResponseData'
+          description: 成功响应
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.UnauthorizedResponse'
+          description: 鉴权失败
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.InternalServerErrorResponse'
+          description: 服务端错误
+      security:
+      - UserIDAuth: []
+      summary: 清空回收站图片
+      tags:
+      - 图片
+    get:
+      description: 获取回收站中的图片
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.OkPictureTrashItemResponse'
+          description: 成功响应
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.BadRequestResponse'
+          description: 参数错误
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.UnauthorizedResponse'
+          description: 鉴权失败
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.InternalServerErrorResponse'
+          description: 服务端错误
+      security:
+      - UserIDAuth: []
+      summary: 获取回收站中的图片
+      tags:
+      - 图片
+  /app/pichub/api/tags:
+    get:
+      description: 获取所有标签
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.OkResponse-array_dto_TagItem'
+          description: 成功响应
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.BadRequestResponse'
+          description: 参数错误
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.UnauthorizedResponse'
+          description: 鉴权失败
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.InternalServerErrorResponse'
+          description: 服务端错误
+      security:
+      - UserIDAuth: []
+      summary: 获取所有标签
+      tags:
+      - 标签
+    post:
+      description: 创建标签
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/dto.TagStoreRequest'
+              description: 创建标签的请求参数
+              summary: tag
+        description: 创建标签的请求参数
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.OkResponse-dto_TagItem'
+          description: 成功响应
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.BadRequestResponse'
+          description: 参数错误
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.UnauthorizedResponse'
+          description: 鉴权失败
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.InternalServerErrorResponse'
+          description: 服务端错误
+      security:
+      - UserIDAuth: []
+      summary: 创建标签
+      tags:
+      - 标签
+  /app/pichub/api/tags/{id}:
+    delete:
+      description: 删除标签
+      parameters:
+      - description: 标签ID
+        example: 1
+        in: path
+        name: id
+        required: true
+        schema:
+          type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.OkResponse-dto_EmptyData'
+          description: 成功响应
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.BadRequestResponse'
+          description: 参数错误
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.UnauthorizedResponse'
+          description: 鉴权失败
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.InternalServerErrorResponse'
+          description: 服务端错误
+      security:
+      - UserIDAuth: []
+      summary: 删除标签
+      tags:
+      - 标签
+  /app/pichub/api/user:
+    get:
+      description: 获取当前用户的信息
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.OkResponse-dto_UserShowResponseData'
+          description: 成功响应
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.UnauthorizedResponse'
+          description: 鉴权失败
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.InternalServerErrorResponse'
+          description: 服务端错误
+      security:
+      - UserIDAuth: []
+      summary: 获取用户信息
+      tags:
+      - 用户
+servers:
+- description: 本地开发
+  url: http://127.0.0.1:3000

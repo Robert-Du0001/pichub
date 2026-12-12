@@ -24,19 +24,16 @@ func NewNotificationController() *NotificationController {
 	}
 }
 
-// @Title 通知列表
+// Index 通知列表
 //
-// @Description 获取当前用户最近的通知列表
-//
-// @Success 200 object dto.OkResponse[[]NotificationResponseData] "成功响应"
-//
-// @Failure 401 object dto.UnauthorizedResponse "鉴权失败"
-//
-// @Failure 500 object dto.InternalServerErrorResponse "服务端错误"
-//
-// @Resource 通知
-//
-// @Route /notifications [GET]
+//	@Summary      通知列表
+//	@Description  获取当前用户最近的通知列表
+//	@Tags         通知
+//	@Success 200 {object} dto.OkResponse[[]dto.NotificationResponseData] "成功响应"
+//	@Failure 401 {object} dto.UnauthorizedResponse "鉴权失败"
+//	@Failure 500 {object} dto.InternalServerErrorResponse "服务端错误"
+//	@Router       /app/pichub/api/notifications [get]
+//	@Security     UserIDAuth
 func (r *NotificationController) Index(ctx http.Context) http.Response {
 	userID := ctx.Value(models.UserID).(uint)
 
@@ -52,19 +49,16 @@ func (r *NotificationController) Index(ctx http.Context) http.Response {
 	return response.Ok(ctx, "获取成功", toNotificationResponse(notifications))
 }
 
-// @Title 清空通知
+// DestroyAll 清空通知
 //
-// @Description 清空当前用户的全部通知
-//
-// @Success 200 object dto.OkResponse[interface{}] "成功响应"
-//
-// @Failure 401 object dto.UnauthorizedResponse "鉴权失败"
-//
-// @Failure 500 object dto.InternalServerErrorResponse "服务端错误"
-//
-// @Resource 通知
-//
-// @Route /notifications [DELETE]
+//	@Summary      清空通知
+//	@Description  清空当前用户的全部通知
+//	@Tags         通知
+//	@Success 200 {object} dto.OkResponse[dto.EmptyData] "成功响应"
+//	@Failure 401 {object} dto.UnauthorizedResponse "鉴权失败"
+//	@Failure 500 {object} dto.InternalServerErrorResponse "服务端错误"
+//	@Router       /app/pichub/api/notifications [delete]
+//	@Security     UserIDAuth
 func (r *NotificationController) DestroyAll(ctx http.Context) http.Response {
 	userID := ctx.Value(models.UserID).(uint)
 
@@ -77,19 +71,17 @@ func (r *NotificationController) DestroyAll(ctx http.Context) http.Response {
 	return response.Ok[any](ctx, "已清空", http.Json{})
 }
 
-// @Title 通知实时推送（SSE）
+// Stream 通知实时推送（SSE）
 //
-// @Description 通过 Server-Sent Events 实时推送当前用户的通知。连接建立后立即推送一次通知快照，之后每秒推送一次（event: scan，data 为 {msg,data:[...]}）
-//
-// @Success 200 string "text/event-stream"
-//
-// @Failure 401 object dto.UnauthorizedResponse "鉴权失败"
-//
-// @Failure 500 object dto.InternalServerErrorResponse "服务端错误"
-//
-// @Resource 通知
-//
-// @Route /notifications/stream [GET]
+//	@Summary      通知实时推送（SSE）
+//	@Description  通过 Server-Sent Events 实时推送当前用户的通知。连接建立后立即推送一次通知快照，之后每秒推送一次（event: scan，data 为 {msg,data:[...]}）
+//	@Tags         通知
+//	@Produce      text/event-stream
+//	@Success      200 {string} string "事件流：event: scan / data: {msg,data:[...]}"
+//	@Failure 401 {object} dto.UnauthorizedResponse "鉴权失败"
+//	@Failure 500 {object} dto.InternalServerErrorResponse "服务端错误"
+//	@Router       /app/pichub/api/notifications/stream [get]
+//	@Security     UserIDAuth
 func (r *NotificationController) Stream(ctx http.Context) http.Response {
 	userID := ctx.Value(models.UserID).(uint)
 

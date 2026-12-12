@@ -1,5 +1,37 @@
 #!/bin/bash
 
 ### This script is called after the user upgrades the application.
+###
+### 升级后只做两件事：记一条版本变更日志、确认库确实在新的持久目录里。
+### 不做迁移 —— 迁移必须在 upgrade_init（文件替换前）完成。
+
+export PATH="/usr/local/bin:/usr/local/sbin:/usr/bin:/usr/sbin:/bin:/sbin${PATH:+:${PATH}}"
+
+LOG_FILE="${TRIM_PKGVAR}/info.log"
+
+log_msg() {
+    echo "$(date '+%Y-%m-%d %H:%M:%S') - $1" >> "${LOG_FILE}"
+}
+
+log_msg "upgraded: ${TRIM_OLD_APPVER:-?} -> ${TRIM_APPVER:-?}"
+
+if [ -z "${TRIM_PKGVAR}" ] || [ ! -d "${TRIM_PKGVAR}" ]; then
+    exit 0
+fi
+
+found=""
+for f in "${TRIM_PKGVAR}"/*.db; do
+    if [ -s "$f" ]; then
+        found="$f"
+    fi
+done
+
+if [ -z "${found}" ]; then
+    # 升级路径没救回来的信号：旧版的库在 target 里，已经被新包替换掉了。
+    # 这里不阻断启动，但日志必须有痕迹，方便排查「我的图没了」这类反馈。
+    log_msg "WARNING: no database in ${TRIM_PKGVAR} after upgrade, legacy db in \$TRIM_APPDEST may have been replaced"
+else
+    log_msg "database in place: ${found}"
+fi
 
 exit 0

@@ -1,8 +1,8 @@
+import { cn } from "cn";
 import { Download } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/toast";
 import { API_BASE, api } from "@/lib/api";
-import { cn } from "@/lib/utils";
 
 interface DownloadButtonProps {
   url: string;
@@ -39,7 +39,12 @@ export function DownloadButton({
 
       URL.revokeObjectURL(objectUrl);
     } catch (err: any) {
-      toast.error("下载文件失败:", err.message);
+      toast.add({
+        type: "error",
+        title: "下载文件失败",
+        description: err.message,
+        priority: "high",
+      });
     } finally {
       setLoading(false);
     }

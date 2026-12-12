@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { TrimApp } from "@trimjs/web-app";
+import { cn } from "cn";
 import {
   ChevronRight,
   Folder,
@@ -11,13 +12,12 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { toast } from "sonner";
-import type { FolderResource } from "@/types/folder";
+import type { FolderIndexResponseData } from "@/types/dto";
 import { CreateFolderDialog } from "@/components/dialogs/CreateFolderDialog";
 import { Button } from "@/components/ui/button";
+import { toast } from "@/components/ui/toast";
 import { api } from "@/lib/api";
-import { cn } from "@/lib/utils";
-import { ScanLayoutEnum } from "@/types/user";
+import { ScanLayoutEnum } from "@/types/enums";
 
 interface MountConfigDialogProps {
   open: boolean;
@@ -98,7 +98,7 @@ async function pickAuthorizedFolder(): Promise<string | undefined> {
 }
 
 /** 当前目录的文件夹名映射（folder_id -> name） */
-function useFolderNameMap(folders: FolderResource[]) {
+function useFolderNameMap(folders: FolderIndexResponseData[]) {
   return useMemo(() => {
     const m = new Map<number, string>();
     for (const f of folders) m.set(f.id, f.name);
@@ -107,7 +107,7 @@ function useFolderNameMap(folders: FolderResource[]) {
 }
 
 /** 构建目录树，返回 { 节点映射, 根节点列表 } */
-function buildFolderTree(folders: FolderResource[]) {
+function buildFolderTree(folders: FolderIndexResponseData[]) {
   const map = new Map<number, any>();
   const roots: any[] = [];
   for (const f of folders) map.set(f.id, { ...f, children: [] });
@@ -122,7 +122,7 @@ function buildFolderTree(folders: FolderResource[]) {
 
 interface MountRowProps {
   value: MountRowValue;
-  folders: FolderResource[];
+  folders: FolderIndexResponseData[];
   /** 已挂载目录 ID（用于禁用重复选择） */
   usedFolderIds: Set<number>;
   onChange: (value: MountRowValue) => void;
@@ -167,7 +167,11 @@ function MountRow({
       const path = await pickAuthorizedFolder();
       if (path) onChange({ ...value, path });
     } catch {
-      toast.error("选择授权目录失败");
+      toast.add({
+        type: "error",
+        description: "选择授权目录失败",
+        priority: "high",
+      });
     } finally {
       setPicking(false);
     }
@@ -370,7 +374,7 @@ export function MountConfigDialog({ open, onClose }: MountConfigDialogProps) {
   const { data: folders = [] } = useQuery({
     queryKey: ["folders"],
     queryFn: async () => {
-      const res = await api.get<FolderResource[]>("/folders");
+      const res = await api.get<FolderIndexResponseData[]>("/folders");
       return res.data;
     },
   });
@@ -414,17 +418,22 @@ export function MountConfigDialog({ open, onClose }: MountConfigDialogProps) {
       return await api.post<unknown>("/folders/mounts", mount);
     },
     onSuccess: () => {
-      toast.success("挂载目录已保存");
+      toast.add({ type: "success", description: "挂载目录已保存" });
       queryClient.invalidateQueries({ queryKey: ["folders"] });
       onClose();
     },
-    onError: (e: any) => toast.error(e.message || "保存失败"),
+    onError: (e: any) =>
+      toast.add({
+        type: "error",
+        description: e.message || "保存失败",
+        priority: "high",
+      }),
   });
 
   const handleSave = () => {
     const err = validate();
     if (err) {
-      toast.error(err);
+      toast.add({ type: "error", description: err, priority: "high" });
       return;
     }
     saveMutation.mutate();

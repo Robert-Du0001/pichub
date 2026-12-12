@@ -14,7 +14,9 @@ func init() {
 		// HTTP Drivers
 		"drivers": map[string]any{
 			"gin": map[string]any{
-				"body_limit":   4096,
+				// 单位 KB。原件要能整张传上来（含 RAW/扫描件），同时它也是 gin 的
+				// MaxMultipartMemory（≤ 该值时在内存里解析，超过才落临时文件）
+				"body_limit":   51200,
 				"header_limit": 4096,
 				"route": func() (route.Route, error) {
 					return ginfacades.Route("gin"), nil
@@ -31,8 +33,9 @@ func init() {
 		// 设置后 HTTP 服务将通过 Unix Socket 启动
 		// 例如: /var/run/pichub.sock 或 /tmp/pichub.sock
 		"socket": config.Env("APP_SOCKET", ""),
-		// HTTP Timeout, default is 3 seconds
-		"request_timeout": 3,
+		// 全局请求超时（秒）。gin 驱动会把它作为全局 Timeout 中间件，
+		// 3 秒会让大图上传（落盘 + 生成缩略图）必然超时返回 408，所以放宽到 5 分钟。
+		"request_timeout": 300,
 		// HTTPS Configuration
 		"tls": map[string]any{
 			// HTTPS Host

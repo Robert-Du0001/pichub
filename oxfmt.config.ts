@@ -14,5 +14,6 @@ export default defineConfig({
       "unknown",
     ],
   },
-  ignorePatterns: ["dist/**"],
+  // src/types/dto.ts 由 tygo 生成，格式化它只会和 `pnpm types` 反复拉扯
+  ignorePatterns: ["dist/**", "src/types/dto.ts"],
 });

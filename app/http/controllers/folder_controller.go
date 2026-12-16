@@ -43,7 +43,9 @@ func (r *FolderController) Index(ctx http.Context) http.Response {
 	userID := ctx.Value(models.UserID).(uint)
 
 	var folders []models.Folder
-	if err := facades.Orm().Query().Scopes(scopes.User(userID)).Get(&folders); err != nil {
+	if err := facades.Orm().Query().Scopes(scopes.User(userID)).
+		OrderByRaw("sort_order asc, id asc").
+		Get(&folders); err != nil {
 		return response.InternalServerError(ctx, "检索数据失败", "E1", err)
 	}
 
@@ -74,6 +76,7 @@ func (r *FolderController) Index(ctx http.Context) http.Response {
 			ParentID:     f.ParentID,
 			Path:         f.Path,
 			ScanLayout:   int(f.ScanLayout),
+			SortOrder:    f.SortOrder,
 			PictureCount: countMap[f.ID],
 		})
 	}
@@ -113,10 +116,21 @@ func (r *FolderController) Store(ctx http.Context) http.Response {
 
 	userID := ctx.Value(models.UserID).(uint)
 
+	// 新目录追加到同级末尾
+	var lastFolder models.Folder
+	if err := facades.Orm().Query().
+		Where("user_id", userID).
+		Where("parent_id", req.ParentID).
+		OrderByRaw("sort_order desc, id desc").
+		First(&lastFolder); err != nil {
+		return response.InternalServerError(ctx, "检索数据失败", "E4", err)
+	}
+
 	folder := models.Folder{
-		UserID:   userID,
-		Name:     req.Name,
-		ParentID: req.ParentID,
+		UserID:    userID,
+		Name:      req.Name,
+		ParentID:  req.ParentID,
+		SortOrder: lastFolder.SortOrder + 1,
 	}
 
 	// 若父级是挂载目录，则在真实文件系统中同步创建对应目录，使应用内目录与磁盘目录保持一致
@@ -206,6 +220,79 @@ func (r *FolderController) Update(ctx http.Context) http.Response {
 		Name:     folder.Name,
 		ParentID: folder.ParentID,
 	})
+}
+
+// Sort 调整同级目录顺序
+//
+//	@Summary      调整目录顺序
+//	@Description  调整同一父级下目录的显示顺序；只允许同级排序，传入的目录必须全部属于该父级且不能遗漏
+//	@Tags         目录
+//	@Param        request body dto.FolderSortRequest true "目录排序请求参数" example({"parent_id":0,"ids":[3,1,2]})
+//	@Success 200 {object} dto.OkResponse[dto.EmptyData] "成功响应"
+//	@Failure 400 {object} dto.BadRequestResponse "参数错误"
+//	@Failure 401 {object} dto.UnauthorizedResponse "鉴权失败"
+//	@Failure 500 {object} dto.InternalServerErrorResponse "服务端错误"
+//	@Router       /app/pichub/api/folders/sort [put]
+//	@Security     UserIDAuth
+func (r *FolderController) Sort(ctx http.Context) http.Response {
+	var req dto.FolderSortRequest
+	if err := ctx.Request().Bind(&req); err != nil {
+		return response.BadRequest(ctx, "参数错误", nil)
+	}
+	if len(req.IDs) == 0 {
+		return response.BadRequest(ctx, "没有需要排序的目录", nil)
+	}
+
+	userID := ctx.Value(models.UserID).(uint)
+
+	// 只允许同级排序：传入的目录必须与该父级下的全部目录完全一致，
+	// 多一个（跨父级/跨用户）或少一个（遗漏）都会被拒绝。
+	var siblings []models.Folder
+	if err := facades.Orm().Query().
+		Where("user_id", userID).
+		Where("parent_id", req.ParentID).
+		Find(&siblings); err != nil {
+		return response.InternalServerError(ctx, "检索数据失败", "E1", err)
+	}
+	if len(siblings) != len(req.IDs) {
+		return response.BadRequest(ctx, "只能对同一级目录排序", nil)
+	}
+
+	allowed := make(map[uint]struct{}, len(siblings))
+	for _, folder := range siblings {
+		allowed[folder.ID] = struct{}{}
+	}
+	seen := make(map[uint]struct{}, len(req.IDs))
+	for _, id := range req.IDs {
+		if _, ok := allowed[id]; !ok {
+			return response.BadRequest(ctx, "只能对同一级目录排序", nil)
+		}
+		if _, duplicated := seen[id]; duplicated {
+			return response.BadRequest(ctx, "目录ID不能重复", nil)
+		}
+		seen[id] = struct{}{}
+	}
+
+	tx, err := facades.Orm().Query().BeginTransaction()
+	if err != nil {
+		return response.InternalServerError(ctx, "排序失败", "E1", err)
+	}
+
+	for index, id := range req.IDs {
+		if _, err := tx.Model(&models.Folder{}).
+			Where("id", id).
+			Where("user_id", userID).
+			Update("sort_order", index); err != nil {
+			_ = tx.Rollback()
+			return response.InternalServerError(ctx, "排序失败", "E2", err)
+		}
+	}
+
+	if err := tx.Commit(); err != nil {
+		return response.InternalServerError(ctx, "排序失败", "E3", err)
+	}
+
+	return response.Ok[any](ctx, "排序成功", http.Json{})
 }
 
 // StoreMount 新增挂载目录

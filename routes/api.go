@@ -44,6 +44,8 @@ func Api() {
 				router.Post("mounts", folderController.StoreMount)
 				router.Delete("mounts/{id}", folderController.DestroyMount)
 				router.Post("{id}/scan", folderController.Scan)
+				// 字面量路由必须在 {id} 之前
+				router.Put("sort", folderController.Sort)
 				router.Put("{id}", folderController.Update)
 				router.Delete("{id}", folderController.Destroy)
 			})
@@ -57,6 +59,9 @@ func Api() {
 			router.Prefix("pictures").Group(func(router route.Router) {
 				router.Get("", pictureController.Index)
 				router.Get("stats", pictureController.Stats)
+				router.Get("by-path", pictureController.ByPath)
+				router.Get("file-by-path", pictureController.FileByPath)
+				router.Post("edit-by-path", pictureController.EditByPath)
 				router.Post("batch/download", pictureController.BatchDownload)
 				router.Put("batch/star", pictureController.BatchStar)
 				router.Put("batch/unstar", pictureController.BatchUnstar)
@@ -64,6 +69,7 @@ func Api() {
 				router.Delete("batch", pictureController.BatchDestroy)
 				router.Get("{id}/file", pictureController.File)
 				router.Get("{id}/thumbnail", pictureController.Thumbnail)
+				router.Post("{id}/edit", pictureController.Edit)
 				router.Put("{id}", pictureController.Update)
 				router.Put("{id}/star", pictureController.ToggleStar)
 				router.Get("trash", pictureController.Trash)

@@ -38,9 +38,12 @@ export function ImageGrid({
   selectedIds,
   onToggleSelect,
 }: ImageGridProps) {
-  const [fullscreenImg, setFullscreenImg] = useState<PictureIndexItem | null>(
-    null,
-  );
+  // 用 id 记录当前查看的图片：列表刷新（编辑保存后）也不会错位
+  const [fullscreenId, setFullscreenId] = useState<number | null>(null);
+  const fullscreenIndex =
+    fullscreenId == null
+      ? -1
+      : images.findIndex((img) => img.id === fullscreenId);
   const sentinelRef = useRef<HTMLDivElement>(null);
 
   // 批量模式选的是图片，目录不参与，先藏起来免得误点
@@ -66,13 +69,13 @@ export function ImageGrid({
   }, [fetchNextPage, hasNextPage]);
 
   useEffect(() => {
-    if (!fullscreenImg) return;
+    if (fullscreenId == null) return;
     const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setFullscreenImg(null);
+      if (e.key === "Escape") setFullscreenId(null);
     };
     document.addEventListener("keydown", handler);
     return () => document.removeEventListener("keydown", handler);
-  }, [fullscreenImg]);
+  }, [fullscreenId]);
 
   if (isLoading && !showFolders) {
     return (
@@ -122,7 +125,7 @@ export function ImageGrid({
                 image={img}
                 viewMode={viewMode}
                 batchMode={batchMode}
-                onZoom={() => setFullscreenImg(img)}
+                onZoom={() => setFullscreenId(img.id)}
                 folders={folders}
                 selected={selectedIds.has(img.id)}
                 isTrash={isTrash}
@@ -147,8 +150,16 @@ export function ImageGrid({
         </div>
       )}
 
-      {fullscreenImg && (
-        <ImageView img={fullscreenImg} onClose={() => setFullscreenImg(null)} />
+      {fullscreenIndex >= 0 && (
+        <ImageView
+          img={images[fullscreenIndex]}
+          index={fullscreenIndex}
+          total={images.length}
+          onNavigate={(nextIndex) =>
+            setFullscreenId(images[nextIndex]?.id ?? null)
+          }
+          onClose={() => setFullscreenId(null)}
+        />
       )}
     </>
   );

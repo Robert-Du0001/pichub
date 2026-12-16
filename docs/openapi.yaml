@@ -50,20 +50,30 @@ components:
           title: 目录下图片数量
           type: integer
         scan_layout:
-          description: 扫描布局：1-按原目录布局，2-平铺扫描
-          example: 1
-          title: 扫描布局
-          type: integer
+          description: "扫描布局\n\t* 0 - 非挂载目录（自定义目录或挂载子目录）\n\t* 1 - 按原目录布局\n\t* 2 -
+            平铺扫描"
           enum:
+          - 0
           - 1
           - 2
           x-apifox-enum:
+            - value: 0
+              name: ''
+              description: 非挂载目录（自定义目录或挂载子目录）
             - value: 1
               name: ''
               description: 按原目录布局
             - value: 2
               name: ''
               description: 平铺扫描
+          example: 1
+          title: 扫描布局
+          type: integer
+        sort_order:
+          description: 同级排序值，越小越靠前（只在同一父级内比较）
+          example: 0
+          title: 同级排序值
+          type: integer
       required:
       - id
       - name
@@ -71,6 +81,7 @@ components:
       - path
       - picture_count
       - scan_layout
+      - sort_order
       type: object
     dto.FolderMountItem:
       properties:
@@ -85,10 +96,7 @@ components:
           title: 挂载路径
           type: string
         scan_layout:
-          description: 扫描布局：1-按原目录布局，2-平铺扫描
-          example: 1
-          title: 扫描布局
-          type: integer
+          description: "扫描布局\n\t* 1 - 按原目录布局\n\t* 2 - 平铺扫描"
           enum:
           - 1
           - 2
@@ -99,6 +107,9 @@ components:
             - value: 2
               name: ''
               description: 平铺扫描
+          example: 1
+          title: 扫描布局
+          type: integer
       required:
       - folder_id
       - path
@@ -115,6 +126,27 @@ components:
           type: string
       required:
       - name
+      type: object
+    dto.FolderSortRequest:
+      properties:
+        ids:
+          description: 同一父级下的目录ID，按目标顺序排列；必须覆盖该父级的全部目录
+          example:
+          - 3
+          - 1
+          - 2
+          form: ids
+          items:
+            type: integer
+          title: 目录ID顺序
+          type: array
+          uniqueItems: false
+        parent_id:
+          description: 父级目录ID，0 表示根级
+          example: 0
+          form: parent_id
+          title: 父级目录ID
+          type: integer
       type: object
     dto.FolderStoreRequest:
       properties:
@@ -189,20 +221,6 @@ components:
           example: 1
           title: 通知状态
           type: integer
-          enum:
-          - 1
-          - 2
-          - 3
-          x-apifox-enum:
-            - value: 1
-              name: ''
-              description: 进行中
-            - value: 2
-              name: ''
-              description: 成功
-            - value: 3
-              name: ''
-              description: 失败
         type:
           description: 通知类型：1-扫描
           example: 1
@@ -351,6 +369,32 @@ components:
       - data
       - msg
       type: object
+    dto.OkResponse-dto_PictureEditResponseData:
+      properties:
+        data:
+          $ref: '#/components/schemas/dto.PictureEditResponseData'
+          description: 响应数据
+        msg:
+          description: 响应消息
+          example: 操作成功
+          type: string
+      required:
+      - data
+      - msg
+      type: object
+    dto.OkResponse-dto_PictureIndexItem:
+      properties:
+        data:
+          $ref: '#/components/schemas/dto.PictureIndexItem'
+          description: 响应数据
+        msg:
+          description: 响应消息
+          example: 操作成功
+          type: string
+      required:
+      - data
+      - msg
+      type: object
     dto.OkResponse-dto_PictureIndexResponseData:
       properties:
         data:
@@ -487,6 +531,22 @@ components:
       required:
       - count
       type: object
+    dto.PictureEditResponseData:
+      properties:
+        id:
+          description: 保存后的图片ID
+          example: 12
+          title: 图片ID
+          type: integer
+        path:
+          description: 保存后的图片路径
+          example: 1000/photo.jpg
+          title: 图片路径
+          type: string
+      required:
+      - id
+      - path
+      type: object
     dto.PictureIndexItem:
       properties:
         date:
@@ -540,13 +600,30 @@ components:
           title: 图片标题
           type: string
         type:
-          description: 图片类型：1-jpg，2-png，3-fig，4-webp，5-bmp
+          description: "图片类型\n\t* 1 - jpg\n\t* 2 - png\n\t* 3 - fig\n\t* 4 - webp\n\t*
+            5 - bmp"
           enum:
           - 1
           - 2
           - 3
           - 4
           - 5
+          x-apifox-enum:
+            - value: 1
+              name: ''
+              description: jpg
+            - value: 2
+              name: ''
+              description: png
+            - value: 3
+              name: ''
+              description: fig
+            - value: 4
+              name: ''
+              description: webp
+            - value: 5
+              name: ''
+              description: bmp
           example: 1
           title: 图片类型
           type: integer
@@ -694,13 +771,30 @@ components:
           title: 图片标题
           type: string
         type:
-          description: 图片类型：1-jpg，2-png，3-fig，4-webp，5-bmp
+          description: "图片类型\n\t* 1 - jpg\n\t* 2 - png\n\t* 3 - fig\n\t* 4 - webp\n\t*
+            5 - bmp"
           enum:
           - 1
           - 2
           - 3
           - 4
           - 5
+          x-apifox-enum:
+            - value: 1
+              name: ''
+              description: jpg
+            - value: 2
+              name: ''
+              description: png
+            - value: 3
+              name: ''
+              description: fig
+            - value: 4
+              name: ''
+              description: webp
+            - value: 5
+              name: ''
+              description: bmp
           example: 1
           title: 图片类型
           type: integer
@@ -1108,6 +1202,48 @@ paths:
       summary: 删除挂载目录
       tags:
       - 目录
+  /app/pichub/api/folders/sort:
+    put:
+      description: 调整同一父级下目录的显示顺序；只允许同级排序，传入的目录必须全部属于该父级且不能遗漏
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/dto.FolderSortRequest'
+              description: 目录排序请求参数
+              summary: request
+        description: 目录排序请求参数
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.OkResponse-dto_EmptyData'
+          description: 成功响应
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.BadRequestResponse'
+          description: 参数错误
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.UnauthorizedResponse'
+          description: 鉴权失败
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.InternalServerErrorResponse'
+          description: 服务端错误
+      security:
+      - UserIDAuth: []
+      summary: 调整目录顺序
+      tags:
+      - 目录
   /app/pichub/api/notifications:
     delete:
       description: 清空当前用户的全部通知
@@ -1227,7 +1363,7 @@ paths:
         name: starred
         schema:
           type: boolean
-      - description: 目录ID，会获取到此目录ID及其所有下级目录的全部图片
+      - description: 目录ID，只获取该目录下的直属图片（不含子目录）
         example: 1
         in: query
         name: folder_id
@@ -1415,6 +1551,71 @@ paths:
       security:
       - UserIDAuth: []
       summary: 修改图片信息
+      tags:
+      - 图片
+  /app/pichub/api/pictures/{id}/edit:
+    post:
+      description: 将前端处理后的图片覆盖原图或在同目录保存为副本。overwrite 保留原文件的目录与文件名，copy 在原目录新建文件
+      parameters:
+      - description: 图片ID
+        example: 1
+        in: path
+        name: id
+        required: true
+        schema:
+          type: integer
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              properties:
+                ext:
+                  description: 导出文件扩展名，含点号，如 .jpg
+                  example: .jpg
+                  type: string
+                image:
+                  description: 处理后的图片
+                  format: binary
+                  type: string
+                mode:
+                  description: 保存方式：overwrite 覆盖原图，copy 保存为副本
+                  example: overwrite
+                  type: string
+              required:
+              - image
+              - mode
+              - ext
+              type: object
+        description: 处理后的图片
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.OkResponse-dto_PictureEditResponseData'
+          description: 成功响应
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.BadRequestResponse'
+          description: 参数错误
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.UnauthorizedResponse'
+          description: 鉴权失败
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.InternalServerErrorResponse'
+          description: 服务端错误
+      security:
+      - UserIDAuth: []
+      summary: 保存编辑后的图片
       tags:
       - 图片
   /app/pichub/api/pictures/{id}/file:
@@ -1818,6 +2019,151 @@ paths:
       security:
       - UserIDAuth: []
       summary: 批量取消收藏图片
+      tags:
+      - 图片
+  /app/pichub/api/pictures/by-path:
+    get:
+      description: 供飞牛文件打开方式使用：按绝对路径查找图库中的图片，未入库但位于挂载目录内的图片会自动导入。图库外的图片不入库，返回 id 为
+        0 的只读查看项（file_url 指向 file-by-path）
+      parameters:
+      - description: 图片文件的绝对路径
+        example: /vol1/Photos/example.jpg
+        in: query
+        name: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.OkResponse-dto_PictureIndexItem'
+          description: 成功响应
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.BadRequestResponse'
+          description: 参数错误
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.UnauthorizedResponse'
+          description: 鉴权失败
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.InternalServerErrorResponse'
+          description: 服务端错误
+      security:
+      - UserIDAuth: []
+      summary: 按文件路径获取图片
+      tags:
+      - 图片
+  /app/pichub/api/pictures/edit-by-path:
+    post:
+      description: 供飞牛文件打开方式使用：把编辑后的图片保存到原文件所在目录，不写入图库（不创建或修改图片记录）
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              properties:
+                ext:
+                  description: 导出文件扩展名，含点号，如 .jpg
+                  example: .jpg
+                  type: string
+                image:
+                  description: 处理后的图片
+                  format: binary
+                  type: string
+                mode:
+                  description: 保存方式：overwrite 覆盖原图，copy 保存为副本
+                  example: overwrite
+                  type: string
+                path:
+                  description: 原图片的绝对路径
+                  example: /vol1/Photos/example.jpg
+                  type: string
+              required:
+              - image
+              - path
+              - mode
+              - ext
+              type: object
+        description: 处理后的图片
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.OkResponse-dto_PictureEditResponseData'
+          description: 成功响应
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.BadRequestResponse'
+          description: 参数错误
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.UnauthorizedResponse'
+          description: 鉴权失败
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/dto.InternalServerErrorResponse'
+          description: 服务端错误
+      security:
+      - UserIDAuth: []
+      summary: 编辑保存图库外的图片
+      tags:
+      - 图片
+  /app/pichub/api/pictures/file-by-path:
+    get:
+      description: 供飞牛文件打开方式只读查看图库外的图片：按绝对路径直接返回图片二进制，不写入图库
+      parameters:
+      - description: 图片文件的绝对路径
+        example: /vol1/Photos/example.jpg
+        in: query
+        name: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+          description: 图片二进制
+        "400":
+          content:
+            application/octet-stream:
+              schema:
+                $ref: '#/components/schemas/dto.BadRequestResponse'
+          description: 参数错误
+        "401":
+          content:
+            application/octet-stream:
+              schema:
+                $ref: '#/components/schemas/dto.UnauthorizedResponse'
+          description: 鉴权失败
+        "500":
+          content:
+            application/octet-stream:
+              schema:
+                $ref: '#/components/schemas/dto.InternalServerErrorResponse'
+          description: 服务端错误
+      security:
+      - UserIDAuth: []
+      summary: 按路径读取图片文件
       tags:
       - 图片
   /app/pichub/api/pictures/stats:

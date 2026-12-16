@@ -15,5 +15,6 @@ func Migrations() []schema.Migration {
 		&migrations.M20260727165625CreatePictureTagTable{},
 		&migrations.M20210101000001CreateJobsTable{},
 		&migrations.M20260829120000CreateNotificationsTable{},
+		&migrations.M20261214120000AddSortOrderToFoldersTable{},
 	}
 }

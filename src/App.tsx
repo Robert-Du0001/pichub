@@ -37,6 +37,7 @@ import { UploadDialog } from "@/components/dialogs/UploadDialog";
 import { FolderTree, type StatsProps } from "@/components/FolderTree";
 import { ImageGrid } from "@/components/ImageGrid";
 import { NotificationsPanel } from "@/components/NotificationsPanel";
+import { PathPreview } from "@/components/PathPreview";
 import { toast } from "@/components/ui/toast";
 import { UserProfile } from "@/components/UserProfile";
 import { useNotifications } from "@/hooks/useNotifications";
@@ -60,6 +61,15 @@ const sortOptions = [
 const PAGE_SIZE = 100;
 
 export default function App() {
+  // 文件打开方式：入口带 ?path= 时进入独立预览页，不显示图库界面
+  const [initialPath] = useState(
+    () => new URLSearchParams(window.location.search).get("path") ?? "",
+  );
+  if (initialPath) return <PathPreview filePath={initialPath} />;
+  return <GalleryApp />;
+}
+
+function GalleryApp() {
   const [selectedFolder, setSelectedFolder] = useState<string | number>("all");
   const [sidebarOpen, setSidebarOpen] = useState(() => {
     // >= 1024px (lg) 默认展开

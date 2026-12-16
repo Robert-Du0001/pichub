@@ -3,7 +3,9 @@ package controllers
 import (
 	"archive/zip"
 	"bytes"
+	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"pichub/app/facades"
@@ -40,7 +42,7 @@ func NewPictureController() *PictureController {
 //	@Param        sort_by query string true "排序字段" example(name)
 //	@Param        sort_order query string true "排序方式" example(asc)
 //	@Param        starred query bool false "是否已收藏" example(true)
-//	@Param        folder_id query uint false "目录ID，会获取到此目录ID及其所有下级目录的全部图片" example(1)
+//	@Param        folder_id query uint false "目录ID，只获取该目录下的直属图片（不含子目录）" example(1)
 //	@Param        within_days query uint false "查看最近几天添加的图片" example(7)
 //	@Param        search query string false "关键字搜索" example(证件照)
 //	@Param        tag_ids query string false "标签ID，多个用逗号分隔，如 1,2"
@@ -105,13 +107,9 @@ func (r *PictureController) Index(ctx http.Context) http.Response {
 		query = query.Where("starred", true)
 	}
 
-	// 按目录筛选（含子目录）
+	// 按目录筛选（只取当前目录的直属图片，子目录以目录卡片单独展示）
 	if req.FolderID > 0 {
-		var allFolders []*models.Folder
-		if err := facades.Orm().Query().Where("user_id", uid).Find(&allFolders); err == nil {
-			pathMap := models.CollectDescendantPathMap(allFolders, req.FolderID)
-			query = query.Where("folder_id", collect.Values(pathMap))
-		}
+		query = query.Where("folder_id", req.FolderID)
 	}
 
 	// 时间范围筛选
@@ -149,23 +147,7 @@ func (r *PictureController) Index(ctx http.Context) http.Response {
 
 	items := make([]dto.PictureIndexItem, 0, len(pictures))
 	for _, p := range pictures {
-		tagNames := make([]string, len(p.Tags))
-		for i, t := range p.Tags {
-			tagNames[i] = t.Name
-		}
-
-		items = append(items, dto.PictureIndexItem{
-			ID:       p.ID,
-			FileUrl:  fmt.Sprintf("/app/pichub/api/pictures/%d/file", p.ID),
-			ThumbUrl: fmt.Sprintf("/app/pichub/api/pictures/%d/thumbnail", p.ID),
-			Title:    p.Title,
-			Size:     p.Size,
-			Date:     p.Date.String(),
-			Type:     uint8(p.Type),
-			Starred:  p.Starred,
-			FolderID: p.FolderID,
-			Tags:     tagNames,
-		})
+		items = append(items, pictureIndexItem(p))
 	}
 
 	return response.Ok(ctx, "获取成功", dto.PictureIndexResponseData{
@@ -173,6 +155,143 @@ func (r *PictureController) Index(ctx http.Context) http.Response {
 		Items: items,
 		Page:  req.Page,
 	})
+}
+
+// pictureIndexItem 把图片模型转换为列表项
+func pictureIndexItem(p models.Picture) dto.PictureIndexItem {
+	tagNames := make([]string, len(p.Tags))
+	for i, t := range p.Tags {
+		tagNames[i] = t.Name
+	}
+
+	return dto.PictureIndexItem{
+		ID:       p.ID,
+		FileUrl:  fmt.Sprintf("/app/pichub/api/pictures/%d/file", p.ID),
+		ThumbUrl: fmt.Sprintf("/app/pichub/api/pictures/%d/thumbnail", p.ID),
+		Title:    p.Title,
+		Size:     p.Size,
+		Date:     p.Date.String(),
+		Type:     uint8(p.Type),
+		Starred:  p.Starred,
+		FolderID: p.FolderID,
+		Tags:     tagNames,
+	}
+}
+
+// ByPath 按文件路径获取图片
+//
+//	@Summary      按文件路径获取图片
+//	@Description  供飞牛文件打开方式使用：按绝对路径查找图库中的图片，未入库但位于挂载目录内的图片会自动导入。图库外的图片不入库，返回 id 为 0 的只读查看项（file_url 指向 file-by-path）
+//	@Tags         图片
+//	@Param        path query string true "图片文件的绝对路径" example(/vol1/Photos/example.jpg)
+//	@Success 200 {object} dto.OkResponse[dto.PictureIndexItem] "成功响应"
+//	@Failure 400 {object} dto.BadRequestResponse "参数错误"
+//	@Failure 401 {object} dto.UnauthorizedResponse "鉴权失败"
+//	@Failure 500 {object} dto.InternalServerErrorResponse "服务端错误"
+//	@Router       /app/pichub/api/pictures/by-path [get]
+//	@Security     UserIDAuth
+func (r *PictureController) ByPath(ctx http.Context) http.Response {
+	filePath := strings.TrimSpace(ctx.Request().Query("path"))
+	if filePath == "" {
+		return response.BadRequest(ctx, "缺少图片路径", nil)
+	}
+	cleanPath := filepath.Clean(filePath)
+	if !filepath.IsAbs(cleanPath) {
+		return response.BadRequest(ctx, "图片路径必须是绝对路径", nil)
+	}
+
+	uid := ctx.Value(models.UserID).(uint)
+
+	var picture models.Picture
+	err := facades.Orm().Query().
+		Where("user_id", uid).
+		Where("src", cleanPath).
+		WithTrashed().
+		With("Tags").
+		FirstOrFail(&picture)
+	if err != nil {
+		imported, importErr := utils.ImportPictureFile(uid, cleanPath)
+		if importErr != nil {
+			switch {
+			case errors.Is(importErr, utils.ErrPictureFileNotFound):
+				return response.NotFound(ctx, "图片文件不存在")
+			case errors.Is(importErr, utils.ErrPictureNotInMount):
+				// 图库外的图片只读查看，不写入图库
+				item, statErr := temporaryPictureIndexItem(cleanPath)
+				if statErr != nil {
+					return response.NotFound(ctx, "图片文件不存在")
+				}
+				return response.Ok(ctx, "获取成功", item)
+			case errors.Is(importErr, utils.ErrPictureTypeNotSupport):
+				return response.BadRequest(ctx, "不支持的图片格式", nil)
+			default:
+				return response.InternalServerError(ctx, "打开图片失败", "E1", importErr)
+			}
+		}
+		picture = *imported
+	}
+
+	return response.Ok(ctx, "获取成功", pictureIndexItem(picture))
+}
+
+// temporaryPictureIndexItem 为未入库的图库外图片构造只读查看项（id 为 0）
+func temporaryPictureIndexItem(cleanPath string) (dto.PictureIndexItem, error) {
+	fi, err := os.Stat(cleanPath)
+	if err != nil || fi.IsDir() {
+		return dto.PictureIndexItem{}, os.ErrNotExist
+	}
+	ext := strings.ToLower(filepath.Ext(cleanPath))
+	picType := models.PictureTypeFromExt(ext)
+	if picType == 0 {
+		return dto.PictureIndexItem{}, utils.ErrPictureTypeNotSupport
+	}
+
+	fileUrl := "/app/pichub/api/pictures/file-by-path?path=" + url.QueryEscape(cleanPath)
+	date := carbon.Date{Carbon: carbon.FromStdTime(fi.ModTime())}
+	return dto.PictureIndexItem{
+		ID:       0,
+		FileUrl:  fileUrl,
+		ThumbUrl: fileUrl,
+		Title:    strings.TrimSuffix(filepath.Base(cleanPath), ext),
+		Size:     uint(fi.Size()),
+		Date:     date.String(),
+		Type:     uint8(picType),
+		Starred:  false,
+		FolderID: 0,
+		Tags:     []string{},
+	}, nil
+}
+
+// FileByPath 按路径读取图片文件
+//
+//	@Summary      按路径读取图片文件
+//	@Description  供飞牛文件打开方式只读查看图库外的图片：按绝对路径直接返回图片二进制，不写入图库
+//	@Tags         图片
+//	@Produce      application/octet-stream
+//	@Param        path query string true "图片文件的绝对路径" example(/vol1/Photos/example.jpg)
+//	@Success 200 {string} string "图片二进制"
+//	@Failure 400 {object} dto.BadRequestResponse "参数错误"
+//	@Failure 401 {object} dto.UnauthorizedResponse "鉴权失败"
+//	@Failure 500 {object} dto.InternalServerErrorResponse "服务端错误"
+//	@Router       /app/pichub/api/pictures/file-by-path [get]
+//	@Security     UserIDAuth
+func (r *PictureController) FileByPath(ctx http.Context) http.Response {
+	filePath := strings.TrimSpace(ctx.Request().Query("path"))
+	if filePath == "" {
+		return response.BadRequest(ctx, "缺少图片路径", nil)
+	}
+	cleanPath := filepath.Clean(filePath)
+	if !filepath.IsAbs(cleanPath) {
+		return response.BadRequest(ctx, "图片路径必须是绝对路径", nil)
+	}
+	if models.PictureTypeFromExt(strings.ToLower(filepath.Ext(cleanPath))) == 0 {
+		return response.BadRequest(ctx, "不支持的图片格式", nil)
+	}
+	fi, err := os.Stat(cleanPath)
+	if err != nil || fi.IsDir() {
+		return response.NotFound(ctx, "图片文件不存在")
+	}
+	return ctx.Response().File(cleanPath)
 }
 
 // File 获取图片
@@ -424,6 +543,303 @@ func (r *PictureController) Store(ctx http.Context) http.Response {
 	success = true
 	return response.Ok(ctx, "保存图片成功", http.Json{
 		"path": savedPath,
+	})
+}
+
+// Edit 保存编辑后的图片
+//
+//	@Summary      保存编辑后的图片
+//	@Description  将前端处理后的图片覆盖原图或在同目录保存为副本。overwrite 保留原文件的目录与文件名，copy 在原目录新建文件
+//	@Tags         图片
+//	@Accept       multipart/form-data
+//	@Param        id path uint true "图片ID" example(1)
+//	@Param        image formData file true "处理后的图片"
+//	@Param        mode formData string true "保存方式：overwrite 覆盖原图，copy 保存为副本" example(overwrite)
+//	@Param        ext formData string true "导出文件扩展名，含点号，如 .jpg" example(.jpg)
+//	@Success 200 {object} dto.OkResponse[dto.PictureEditResponseData] "成功响应"
+//	@Failure 400 {object} dto.BadRequestResponse "参数错误"
+//	@Failure 401 {object} dto.UnauthorizedResponse "鉴权失败"
+//	@Failure 500 {object} dto.InternalServerErrorResponse "服务端错误"
+//	@Router       /app/pichub/api/pictures/{id}/edit [post]
+//	@Security     UserIDAuth
+func (r *PictureController) Edit(ctx http.Context) http.Response {
+	validator, err := ctx.Request().Validate(map[string]any{
+		"id":    "required|uint|min:1",
+		"image": "required|file|mimetypes:image/jpeg,image/png,image/gif,image/webp,image/bmp,image/svg+xml",
+		"mode":  "required|string|in:overwrite,copy",
+		"ext":   "required|string",
+	})
+	if err != nil {
+		return response.InternalServerError(ctx, "参数验证出错", "E1", err)
+	}
+	if validator.Fails() {
+		return response.BadRequest(ctx, "参数错误", validator.Errors().All())
+	}
+
+	id := ctx.Request().RouteInt("id")
+	uid := ctx.Value(models.UserID).(uint)
+
+	var req dto.PictureEditRequest
+	if err := validator.Bind(&req); err != nil {
+		return response.InternalServerError(ctx, "参数验证出错", "E2", err)
+	}
+
+	// 校验扩展名，只允许已知图片类型
+	ext := strings.ToLower(req.Ext)
+	picType := models.PictureTypeFromExt(ext)
+	if picType == 0 {
+		return response.BadRequest(ctx, "不支持的图片格式", nil)
+	}
+
+	file, err := ctx.Request().File("image")
+	if err != nil || file == nil {
+		return response.BadRequest(ctx, "请选择图片", nil)
+	}
+
+	// 查原图（含用户隔离）
+	var picture models.Picture
+	if err := facades.Orm().Query().
+		Where("id", id).
+		Where("user_id", uid).
+		With("Tags").
+		First(&picture); err != nil {
+		return response.NotFound(ctx, "图片不存在")
+	}
+
+	storage := facades.Storage().Disk("pictures")
+
+	// 原图所在目录与文件名（去掉旧扩展名）
+	oldDir := filepath.Dir(picture.Src)
+	oldBase := strings.TrimSuffix(filepath.Base(picture.Src), filepath.Ext(picture.Src))
+	// 原图是否为挂载目录里的绝对路径
+	absSrc := filepath.IsAbs(picture.Src)
+
+	// 决定目标路径：覆盖用原文件名换扩展名；副本追加 -副本 并避重名
+	fileName := oldBase + ext
+	if req.Mode == "copy" {
+		base := oldBase + "-副本"
+		fileName = base + ext
+		counter := 1
+		for {
+			candidate := filepath.Join(oldDir, fileName)
+			exists := false
+			if absSrc {
+				_, statErr := os.Stat(candidate)
+				exists = statErr == nil
+			} else {
+				exists = storage.Exists(candidate)
+			}
+			if !exists {
+				break
+			}
+			fileName = fmt.Sprintf("%s(%d)%s", base, counter, ext)
+			counter++
+		}
+	}
+
+	savedPath := filepath.Join(oldDir, fileName)
+
+	// 写图片文件：绝对路径（挂载目录）用 os，相对路径用 pictures 磁盘
+	if absSrc {
+		if err := os.MkdirAll(oldDir, 0755); err != nil {
+			return response.InternalServerError(ctx, "创建图片目录失败", "E1", err)
+		}
+		data, err := os.ReadFile(file.File())
+		if err != nil {
+			return response.InternalServerError(ctx, "读取图片失败", "E1", err)
+		}
+		if err := os.WriteFile(savedPath, data, 0644); err != nil {
+			return response.InternalServerError(ctx, "保存图片失败", "E1", err)
+		}
+	} else {
+		if _, err := storage.PutFileAs(oldDir, file, fileName); err != nil {
+			return response.InternalServerError(ctx, "保存图片失败", "E2", err)
+		}
+	}
+
+	// 成功前的清理：任一步失败则回滚新写的文件
+	success := false
+	defer func() {
+		if !success {
+			_ = deletePictureFile(storage, savedPath, "")
+		}
+	}()
+
+	// 缩略图：小图/SVG 直接用原图，否则生成 200px jpg 存到用户目录
+	thumbPath := ""
+	fileSize, err := file.Size()
+	if err != nil {
+		return response.InternalServerError(ctx, "读取图片大小失败", "E1", err)
+	}
+	if fileSize >= 10*1024 && ext != ".svg" {
+		thumbData, err := utils.GenerateThumbnail(file.File(), 200)
+		if err != nil {
+			return response.InternalServerError(ctx, "生成缩略图失败", "E1", err)
+		}
+		if thumbData != nil {
+			rootPath := strconv.FormatUint(uint64(uid), 10)
+			thumbName := strings.TrimSuffix(fileName, ext) + "_thumb.jpg"
+			thumbPath = filepath.Join(rootPath, thumbName)
+			if err := storage.Put(thumbPath, string(thumbData)); err != nil {
+				return response.InternalServerError(ctx, "保存缩略图失败", "E1", err)
+			}
+		}
+	}
+	if thumbPath == "" {
+		thumbPath = savedPath
+	}
+
+	if req.Mode == "overwrite" {
+		// 扩展名变化导致路径变化时，删除旧文件与旧缩略图
+		if picture.Src != savedPath || picture.ThumbnailSrc != thumbPath {
+			oldThumb := picture.ThumbnailSrc
+			if picture.Src != savedPath {
+				_ = deletePictureFile(storage, picture.Src, "")
+			}
+			if oldThumb != "" && oldThumb != thumbPath && oldThumb != picture.Src {
+				_ = deletePictureFile(storage, "", oldThumb)
+			}
+		}
+		picture.Src = savedPath
+		picture.ThumbnailSrc = thumbPath
+		picture.Size = uint(fileSize)
+		picture.Type = picType
+		picture.Date = carbon.Date{Carbon: carbon.Now()}
+		if _, err := facades.Orm().Query().Model(&models.Picture{}).
+			Where("id", id).Where("user_id", uid).
+			Update(map[string]any{
+				"src": picture.Src, "thumbnail_src": picture.ThumbnailSrc,
+				"size": picture.Size, "type": picture.Type, "date": picture.Date,
+			}); err != nil {
+			return response.InternalServerError(ctx, "更新图片失败", "E1", err)
+		}
+		success = true
+		return response.Ok(ctx, "覆盖成功", dto.PictureEditResponseData{
+			ID: uint(id), Path: savedPath,
+		})
+	}
+
+	// copy：新建记录，复制标题/目录/标签，不收藏
+	newPicture := models.Picture{
+		UserID:       uid,
+		FolderID:     picture.FolderID,
+		Src:          savedPath,
+		ThumbnailSrc: thumbPath,
+		Title:        picture.Title + " 副本",
+		Size:         uint(fileSize),
+		Type:         picType,
+		Date:         carbon.Date{Carbon: carbon.Now()},
+	}
+	if err := facades.Orm().Query().Create(&newPicture); err != nil {
+		return response.InternalServerError(ctx, "保存副本记录失败", "E1", err)
+	}
+	if len(picture.Tags) > 0 {
+		tagIDs := collect.Map(picture.Tags, func(t models.Tag, _ int) uint {
+			return t.ID
+		})
+		var tags []models.Tag
+		if err := facades.Orm().Query().Where("id", tagIDs).Find(&tags); err == nil {
+			_ = facades.Orm().Query().Model(&newPicture).Association("Tags").Append(tags)
+		}
+	}
+
+	success = true
+	return response.Ok(ctx, "保存副本成功", dto.PictureEditResponseData{
+		ID: newPicture.ID, Path: savedPath,
+	})
+}
+
+// EditByPath 编辑保存图库外的图片
+//
+//	@Summary      编辑保存图库外的图片
+//	@Description  供飞牛文件打开方式使用：把编辑后的图片保存到原文件所在目录，不写入图库（不创建或修改图片记录）
+//	@Tags         图片
+//	@Accept       multipart/form-data
+//	@Param        image formData file true "处理后的图片"
+//	@Param        path formData string true "原图片的绝对路径" example(/vol1/Photos/example.jpg)
+//	@Param        mode formData string true "保存方式：overwrite 覆盖原图，copy 保存为副本" example(overwrite)
+//	@Param        ext formData string true "导出文件扩展名，含点号，如 .jpg" example(.jpg)
+//	@Success 200 {object} dto.OkResponse[dto.PictureEditResponseData] "成功响应"
+//	@Failure 400 {object} dto.BadRequestResponse "参数错误"
+//	@Failure 401 {object} dto.UnauthorizedResponse "鉴权失败"
+//	@Failure 500 {object} dto.InternalServerErrorResponse "服务端错误"
+//	@Router       /app/pichub/api/pictures/edit-by-path [post]
+//	@Security     UserIDAuth
+func (r *PictureController) EditByPath(ctx http.Context) http.Response {
+	validator, err := ctx.Request().Validate(map[string]any{
+		"image": "required|file|mimetypes:image/jpeg,image/png,image/gif,image/webp,image/bmp,image/svg+xml",
+		"path":  "required|string",
+		"mode":  "required|string|in:overwrite,copy",
+		"ext":   "required|string",
+	})
+	if err != nil {
+		return response.InternalServerError(ctx, "参数验证出错", "E1", err)
+	}
+	if validator.Fails() {
+		return response.BadRequest(ctx, "参数错误", validator.Errors().All())
+	}
+
+	var req dto.PictureEditByPathRequest
+	if err := validator.Bind(&req); err != nil {
+		return response.InternalServerError(ctx, "参数验证出错", "E2", err)
+	}
+
+	ext := strings.ToLower(req.Ext)
+	if models.PictureTypeFromExt(ext) == 0 {
+		return response.BadRequest(ctx, "不支持的图片格式", nil)
+	}
+
+	originalPath := filepath.Clean(strings.TrimSpace(req.Path))
+	if !filepath.IsAbs(originalPath) {
+		return response.BadRequest(ctx, "图片路径必须是绝对路径", nil)
+	}
+	if fi, statErr := os.Stat(originalPath); statErr != nil || fi.IsDir() {
+		return response.BadRequest(ctx, "原图片文件不存在", nil)
+	}
+
+	file, err := ctx.Request().File("image")
+	if err != nil || file == nil {
+		return response.BadRequest(ctx, "请选择图片", nil)
+	}
+
+	oldDir := filepath.Dir(originalPath)
+	oldBase := strings.TrimSuffix(filepath.Base(originalPath), filepath.Ext(originalPath))
+
+	// 决定目标路径：覆盖用原文件名换扩展名；副本追加 -副本 并避重名
+	fileName := oldBase + ext
+	if req.Mode == "copy" {
+		base := oldBase + "-副本"
+		fileName = base + ext
+		counter := 1
+		for {
+			if _, statErr := os.Stat(filepath.Join(oldDir, fileName)); statErr != nil {
+				break
+			}
+			fileName = fmt.Sprintf("%s(%d)%s", base, counter, ext)
+			counter++
+		}
+	}
+	savedPath := filepath.Join(oldDir, fileName)
+
+	if err := os.MkdirAll(oldDir, 0755); err != nil {
+		return response.InternalServerError(ctx, "创建图片目录失败", "E1", err)
+	}
+	data, err := os.ReadFile(file.File())
+	if err != nil {
+		return response.InternalServerError(ctx, "读取图片失败", "E1", err)
+	}
+	if err := os.WriteFile(savedPath, data, 0644); err != nil {
+		return response.InternalServerError(ctx, "保存图片失败", "E1", err)
+	}
+
+	// 覆盖且扩展名变化导致路径变化时，删除旧文件
+	if req.Mode == "overwrite" && savedPath != originalPath {
+		_ = os.Remove(originalPath)
+	}
+
+	return response.Ok(ctx, "保存成功", dto.PictureEditResponseData{
+		ID:   0,
+		Path: savedPath,
 	})
 }
 

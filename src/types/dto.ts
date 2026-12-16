@@ -77,9 +77,16 @@ export interface FolderIndexResponseData {
    */
   path: string;
   /**
-   * 扫描布局：1-按原目录布局，2-平铺扫描
+   * 扫描布局
+   * 	* 0 - 非挂载目录（自定义目录或挂载子目录）
+   * 	* 1 - 按原目录布局
+   * 	* 2 - 平铺扫描
    */
   scan_layout: number /* int */;
+  /**
+   * 同级排序值，越小越靠前（只在同一父级内比较）
+   */
+  sort_order: number /* int */;
   /**
    * 目录下图片数量
    */
@@ -125,6 +132,19 @@ export interface FolderRenameRequest {
   name: string;
 }
 /**
+ * FolderSortRequest 调整同级目录顺序的请求参数
+ */
+export interface FolderSortRequest {
+  /**
+   * 父级目录ID，0 表示根级
+   */
+  parent_id: number /* uint */;
+  /**
+   * 同一父级下的目录ID，按目标顺序排列；必须覆盖该父级的全部目录
+   */
+  ids: number /* uint */[];
+}
+/**
  * FolderMountItem 挂载目录配置项（挂载路径 + 对应目录 + 扫描布局）
  */
 export interface FolderMountItem {
@@ -137,7 +157,9 @@ export interface FolderMountItem {
    */
   path: string;
   /**
-   * 扫描布局：1-按原目录布局，2-平铺扫描
+   * 扫描布局
+   * 	* 1 - 按原目录布局
+   * 	* 2 - 平铺扫描
    */
   scan_layout: number /* int */;
 }
@@ -191,11 +213,16 @@ export interface PictureIndexRequest {
    */
   limit: number /* uint */;
   /**
-   * 排序字段：name-名称，size-大小，date-日期
+   * 排序字段
+   * 	* name - 名称
+   * 	* size - 大小
+   * 	* date - 日期
    */
   sort_by: string;
   /**
-   * 排序方式：asc-升序，desc-降序
+   * 排序方式
+   * 	* asc - 升序
+   * 	* desc - 降序
    */
   sort_order: string;
   /**
@@ -203,7 +230,7 @@ export interface PictureIndexRequest {
    */
   starred: boolean;
   /**
-   * 目录ID，会获取到此目录ID及其所有下级目录的全部图片
+   * 目录ID，只获取该目录下的直属图片（不含子目录）
    */
   folder_id: number /* uint */;
   /**
@@ -248,7 +275,12 @@ export interface PictureIndexItem {
    */
   date: string;
   /**
-   * 图片类型：1-jpg，2-png，3-fig，4-webp，5-bmp
+   * 图片类型
+   * 	* 1 - jpg
+   * 	* 2 - png
+   * 	* 3 - fig
+   * 	* 4 - webp
+   * 	* 5 - bmp
    */
   type: number /* uint8 */;
   /**
@@ -325,6 +357,61 @@ export interface PictureStoreResponseData {
   path: string;
 }
 /**
+ * PictureEditByPathRequest 编辑保存图库外图片的请求参数
+ */
+export interface PictureEditByPathRequest {
+  /**
+   * 处理后的图片
+   */
+  image?: File;
+  /**
+   * 原图片的绝对路径
+   */
+  path: string;
+  /**
+   * 保存方式
+   * 	* overwrite - 覆盖原图
+   * 	* copy - 保存为副本
+   */
+  mode: string;
+  /**
+   * 导出文件的扩展名，含点号
+   */
+  ext: string;
+}
+/**
+ * PictureEditRequest 编辑保存图片的请求参数
+ */
+export interface PictureEditRequest {
+  /**
+   * 处理后的图片
+   */
+  image?: File;
+  /**
+   * 保存方式
+   * 	* overwrite - 覆盖原图
+   * 	* copy - 保存为副本
+   */
+  mode: string;
+  /**
+   * 导出文件的扩展名，含点号
+   */
+  ext: string;
+}
+/**
+ * PictureEditResponseData 编辑保存图片成功的响应数据
+ */
+export interface PictureEditResponseData {
+  /**
+   * 保存后的图片ID
+   */
+  id: number /* uint */;
+  /**
+   * 保存后的图片路径
+   */
+  path: string;
+}
+/**
  * PictureStatsResponseData 获取统计图片的响应数据
  */
 export interface PictureStatsResponseData {
@@ -377,7 +464,12 @@ export interface PictureTrashItem {
    */
   date: string;
   /**
-   * 图片类型：1-jpg，2-png，3-fig，4-webp，5-bmp
+   * 图片类型
+   * 	* 1 - jpg
+   * 	* 2 - png
+   * 	* 3 - fig
+   * 	* 4 - webp
+   * 	* 5 - bmp
    */
   type: number /* uint8 */;
   /**
@@ -454,7 +546,7 @@ export interface PictureUpdateRequest {
  */
 export interface PictureBatchRequest {
   /**
-   * 要批量操作的图片ID
+   * 要批量操作的图片ID，至少 1 个
    */
   ids: number /* uint */[];
 }
@@ -463,7 +555,7 @@ export interface PictureBatchRequest {
  */
 export interface PictureBatchMoveRequest {
   /**
-   * 要移动的图片ID
+   * 要移动的图片ID，至少 1 个
    */
   ids: number /* uint */[];
   /**

@@ -12,13 +12,18 @@ type PictureIndexRequest struct {
 	Page uint `json:"page" form:"page" type:"integer" validate:"required" example:"1" title:"当前页数" minimum:"1"`
 	// 每页显示数
 	Limit uint `json:"limit" form:"limit" type:"integer" validate:"required" example:"100" title:"每页显示数" minimum:"10"`
-	// 排序字段：name-名称，size-大小，date-日期
+	// 排序字段
+	// 	* name - 名称
+	// 	* size - 大小
+	// 	* date - 日期
 	SortBy string `json:"sort_by" form:"sort_by" type:"string" validate:"required" enums:"name,size,date" example:"name" title:"排序字段"`
-	// 排序方式：asc-升序，desc-降序
+	// 排序方式
+	// 	* asc - 升序
+	// 	* desc - 降序
 	SortOrder string `json:"sort_order" form:"sort_order" type:"string" validate:"required" enums:"asc,desc" example:"asc" title:"排序方式"`
 	// 是否只看已收藏
 	Starred bool `json:"starred" form:"starred" type:"boolean" example:"true" title:"是否已收藏"`
-	// 目录ID，会获取到此目录ID及其所有下级目录的全部图片
+	// 目录ID，只获取该目录下的直属图片（不含子目录）
 	FolderID uint `json:"folder_id" form:"folder_id" type:"integer" example:"1" title:"目录ID"`
 	// 查看最近几天添加的图片
 	WithinDays uint `json:"within_days" form:"within_days" type:"integer" example:"7" title:"最近几天"`
@@ -42,7 +47,12 @@ type PictureIndexItem struct {
 	Size uint `json:"size" type:"integer" validate:"required" example:"1578" title:"图片大小"`
 	// 日期，形如 2026-08-08
 	Date string `json:"date" type:"string" format:"date" validate:"required" example:"2026-08-08" title:"日期"`
-	// 图片类型：1-jpg，2-png，3-fig，4-webp，5-bmp
+	// 图片类型
+	// 	* 1 - jpg
+	// 	* 2 - png
+	// 	* 3 - fig
+	// 	* 4 - webp
+	// 	* 5 - bmp
 	Type uint8 `json:"type" type:"integer" validate:"required" enums:"1,2,3,4,5" example:"1" title:"图片类型"`
 	// 是否已收藏
 	Starred bool `json:"starred" type:"boolean" validate:"required" title:"是否已收藏"`
@@ -88,6 +98,40 @@ type PictureStoreResponseData struct {
 	Path string `json:"path" type:"string" validate:"required" example:"2026/08/uuid.jpg" title:"图片路径"`
 }
 
+// PictureEditByPathRequest 编辑保存图库外图片的请求参数
+type PictureEditByPathRequest struct {
+	// 处理后的图片
+	Image *multipart.FileHeader `json:"image" form:"image" type:"string" validate:"required" swaggertype:"string" format:"binary" title:"处理后的图片"`
+	// 原图片的绝对路径
+	Path string `json:"path" form:"path" type:"string" validate:"required" example:"/vol1/Photos/example.jpg" title:"原图片路径"`
+	// 保存方式
+	// 	* overwrite - 覆盖原图
+	// 	* copy - 保存为副本
+	Mode string `json:"mode" form:"mode" type:"string" validate:"required" enums:"overwrite,copy" example:"overwrite" title:"保存方式"`
+	// 导出文件的扩展名，含点号
+	Ext string `json:"ext" form:"ext" type:"string" validate:"required" example:".jpg" title:"文件扩展名"`
+}
+
+// PictureEditRequest 编辑保存图片的请求参数
+type PictureEditRequest struct {
+	// 处理后的图片
+	Image *multipart.FileHeader `json:"image" form:"image" validate:"required" swaggertype:"string" format:"binary" title:"处理后的图片"`
+	// 保存方式
+	// 	* overwrite - 覆盖原图
+	// 	* copy - 保存为副本
+	Mode string `json:"mode" form:"mode" type:"string" validate:"required" enums:"overwrite,copy" example:"overwrite" title:"保存方式"`
+	// 导出文件的扩展名，含点号
+	Ext string `json:"ext" form:"ext" type:"string" validate:"required" example:".jpg" title:"文件扩展名"`
+}
+
+// PictureEditResponseData 编辑保存图片成功的响应数据
+type PictureEditResponseData struct {
+	// 保存后的图片ID
+	ID uint `json:"id" type:"integer" validate:"required" example:"12" title:"图片ID"`
+	// 保存后的图片路径
+	Path string `json:"path" type:"string" validate:"required" example:"1000/photo.jpg" title:"图片路径"`
+}
+
 // PictureStatsResponseData 获取统计图片的响应数据
 type PictureStatsResponseData struct {
 	// 统计所有图片的总数
@@ -118,7 +162,12 @@ type PictureTrashItem struct {
 	Size uint `json:"size" type:"integer" validate:"required" example:"1578" title:"图片大小"`
 	// 日期，形如 2026-08-08
 	Date string `json:"date" type:"string" format:"date" validate:"required" example:"2026-08-08" title:"日期"`
-	// 图片类型：1-jpg，2-png，3-fig，4-webp，5-bmp
+	// 图片类型
+	// 	* 1 - jpg
+	// 	* 2 - png
+	// 	* 3 - fig
+	// 	* 4 - webp
+	// 	* 5 - bmp
 	Type uint8 `json:"type" type:"integer" validate:"required" enums:"1,2,3,4,5" example:"1" title:"图片类型"`
 	// 是否已收藏
 	Starred bool `json:"starred" type:"boolean" validate:"required" title:"是否已收藏"`

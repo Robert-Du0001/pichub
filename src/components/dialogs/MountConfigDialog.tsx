@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { TrimApp } from "@trimjs/web-app";
 import { cn } from "cn";
 import {
   ChevronRight,
@@ -17,6 +16,7 @@ import { CreateFolderDialog } from "@/components/dialogs/CreateFolderDialog";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
 import { api } from "@/lib/api";
+import { getTrimSdk, hasTrimHost, trimGlobals } from "@/lib/trim";
 import { ScanLayoutEnum } from "@/types/enums";
 
 interface MountConfigDialogProps {
@@ -46,38 +46,6 @@ const layoutOptions = [
     icon: LayoutGrid,
   },
 ];
-
-/**
- * Trim 宿主（fnOS 原生环境）桥接。
- * `sdk` 由 `new TrimApp()` 构造；SDK 通过 `isStandaloneWeb` 判断是否运行在
- * 独立浏览器（无宿主桥，`pickUserFile` 等接口不可用）中。
- */
-type TrimHostGlobals = {
-  useAuthorizedFolders?: (folders: string[]) => void;
-  refreshUserAccessibleFolders?: () => Promise<void>;
-};
-
-function trimGlobals(): TrimHostGlobals {
-  return globalThis as unknown as TrimHostGlobals;
-}
-
-// 单例：SDK 只需实例化一次
-let trimSdk: TrimApp | null = null;
-function getTrimSdk(): TrimApp {
-  if (!trimSdk) trimSdk = new TrimApp();
-  return trimSdk;
-}
-
-// 是否运行在 Trim 宿主环境（缓存首次检测结果）
-let hostCheckPromise: Promise<boolean> | null = null;
-function hasTrimHost(): Promise<boolean> {
-  hostCheckPromise ??= (async () => {
-    const sdk = getTrimSdk();
-    await sdk.ready();
-    return !sdk.isStandaloneWeb;
-  })();
-  return hostCheckPromise;
-}
 
 /** 打开系统目录选择器，授权目录后返回第一个选中路径 */
 async function pickAuthorizedFolder(): Promise<string | undefined> {

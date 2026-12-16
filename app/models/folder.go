@@ -21,6 +21,8 @@ type Folder struct {
 	Path string `json:"path"`
 	// 扫描布局（1-按原文件目录布局，2-平铺扫描）
 	ScanLayout ScanLayoutType `json:"scan_layout"`
+	// 同级排序值，越小越靠前（只在同一父级目录内比较）
+	SortOrder int `gorm:"column:sort_order" json:"sort_order"`
 }
 
 // CollectDescendantIds 递归收集目录及其所有后代目录的 ID

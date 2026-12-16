@@ -49,6 +49,8 @@ interface FolderTreeProps {
 interface FolderNode {
   id: number | string;
   name: string;
+  /** 父级目录ID，虚拟目录固定为 -1（不参与排序） */
+  parentId: number;
   count?: number;
   children?: FolderNode[];
 }
@@ -62,25 +64,62 @@ interface FolderItemProps {
   onRename: (node: FolderNode) => void;
   /** 删除回调 */
   onDelete: (node: FolderNode) => void;
+  /** 当前被拖拽的目录 id 与父级，用于判断是否允许放下 */
+  draggingId?: number;
+  draggingParentId?: number;
+  /** 拖拽悬停的目标与插入位置（before 上 / after 下） */
+  dropTarget?: { id: number | string; position: "before" | "after" } | null;
+  onDragStartNode: (node: FolderNode) => void;
+  onDragOverNode: (node: FolderNode, position: "before" | "after") => void;
+  onDragLeaveNode: (node: FolderNode) => void;
+  onDropNode: (node: FolderNode, position: "before" | "after") => void;
+  onDragEnd: () => void;
+  /** 菜单上移 / 下移 */
+  onMove: (node: FolderNode, direction: -1 | 1) => void;
+  canMoveUp: boolean;
+  canMoveDown: boolean;
 }
 
 /** 虚拟目录（用户快捷筛选数据） */
 const virtualRoots = (
   stats: { total: number; starred: number; recent: number } | null,
 ): FolderNode[] => [
-  { id: "starred", name: "已收藏", count: stats?.starred ?? 0, children: [] },
-  { id: "recent", name: "最近上传", count: stats?.recent ?? 0, children: [] },
-  { id: "all", name: "所有图片", count: stats?.total ?? 0, children: [] },
+  {
+    id: "starred",
+    name: "已收藏",
+    parentId: -1,
+    count: stats?.starred ?? 0,
+    children: [],
+  },
+  {
+    id: "recent",
+    name: "最近上传",
+    parentId: -1,
+    count: stats?.recent ?? 0,
+    children: [],
+  },
+  {
+    id: "all",
+    name: "所有图片",
+    parentId: -1,
+    count: stats?.total ?? 0,
+    children: [],
+  },
 ];
 
 /**
- * 把数据处理成树状结构
+ * 把数据处理成树状结构（保持后端返回的同级顺序）
  */
 function buildTree(folders: FolderIndexResponseData[]): FolderNode[] {
   const map = new Map<number, FolderNode>();
   const roots: FolderNode[] = [];
   for (const f of folders)
-    map.set(f.id, { id: f.id, name: f.name, children: [] });
+    map.set(f.id, {
+      id: f.id,
+      name: f.name,
+      parentId: f.parent_id,
+      children: [],
+    });
   for (const f of folders) {
     const node = map.get(f.id)!;
     if (f.parent_id && map.has(f.parent_id)) {
@@ -102,12 +141,25 @@ function FolderItem({
   onSelect,
   onRename,
   onDelete,
+  draggingId,
+  draggingParentId,
+  dropTarget,
+  onDragStartNode,
+  onDragOverNode,
+  onDragLeaveNode,
+  onDropNode,
+  onDragEnd,
+  onMove,
+  canMoveUp,
+  canMoveDown,
 }: FolderItemProps) {
   const [expanded, setExpanded] = useState(true);
   const hasChildren = node.children && node.children.length > 0;
   const isSelected = String(node.id) === String(selectedId);
-  // 仅真实目录（数字 id）提供重命名/删除操作，虚拟目录（starred/recent/all）不提供
+  // 仅真实目录（数字 id）提供重命名/删除/排序操作，虚拟目录（starred/recent/all）不提供
   const isRealFolder = typeof node.id === "number";
+  const isDragging = isRealFolder && draggingId === node.id;
+  const isDropTarget = dropTarget?.id === node.id;
 
   const specialIcons: Record<string, React.ReactNode> = {
     starred: <Star size={15} className="text-amber-400" />,
@@ -118,6 +170,38 @@ function FolderItem({
   return (
     <div>
       <div
+        draggable={isRealFolder}
+        onDragStart={(event) => {
+          if (!isRealFolder) return;
+          event.dataTransfer.effectAllowed = "move";
+          event.dataTransfer.setData("text/plain", String(node.id));
+          onDragStartNode(node);
+        }}
+        onDragOver={(event) => {
+          // 只允许同一父级内排序：父级不同时不接收，浏览器显示禁止光标
+          if (!isRealFolder || draggingParentId !== node.parentId) return;
+          if (draggingId === node.id) return;
+          event.preventDefault();
+          event.dataTransfer.dropEffect = "move";
+          const rect = event.currentTarget.getBoundingClientRect();
+          const position =
+            event.clientY < rect.top + rect.height / 2 ? "before" : "after";
+          onDragOverNode(node, position);
+        }}
+        onDragLeave={(event) => {
+          if (
+            !event.currentTarget.contains(event.relatedTarget as Node | null)
+          ) {
+            onDragLeaveNode(node);
+          }
+        }}
+        onDrop={(event) => {
+          event.preventDefault();
+          const position =
+            isDropTarget && dropTarget ? dropTarget.position : "before";
+          onDropNode(node, position);
+        }}
+        onDragEnd={onDragEnd}
         className={cn(
           // 1. 基础布局与字号
           "relative w-full flex items-center gap-1.5 min-w-0 py-1.5 pr-2 rounded-lg text-sm transition-all select-none group",
@@ -125,9 +209,19 @@ function FolderItem({
           isSelected
             ? "bg-sidebar-accent text-sidebar-accent-foreground font-medium"
             : "text-sidebar-foreground/80 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground",
+          isDragging && "opacity-50",
         )}
         style={{ paddingLeft: `${12 + depth * 16}px` }}
       >
+        {/* 拖拽插入位置指示线 */}
+        {isDropTarget && dropTarget && (
+          <span
+            className={cn(
+              "pointer-events-none absolute left-2 right-2 h-0.5 rounded-full bg-primary",
+              dropTarget.position === "before" ? "-top-px" : "-bottom-px",
+            )}
+          />
+        )}
         {/* 主点击区：选择目录 / 展开折叠 */}
         <button
           type="button"
@@ -190,6 +284,23 @@ function FolderItem({
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" sideOffset={6}>
               <DropdownMenuItem
+                disabled={!canMoveUp}
+                onClick={() => {
+                  onMove(node, -1);
+                }}
+              >
+                上移
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                disabled={!canMoveDown}
+                onClick={() => {
+                  onMove(node, 1);
+                }}
+              >
+                下移
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
                 onClick={() => {
                   onRename(node);
                 }}
@@ -211,7 +322,7 @@ function FolderItem({
       </div>
       {expanded && hasChildren && (
         <div>
-          {node.children!.map((child) => (
+          {node.children!.map((child, index) => (
             <FolderItem
               key={child.id}
               node={child}
@@ -220,6 +331,17 @@ function FolderItem({
               onSelect={onSelect}
               onRename={onRename}
               onDelete={onDelete}
+              draggingId={draggingId}
+              draggingParentId={draggingParentId}
+              dropTarget={dropTarget}
+              onDragStartNode={onDragStartNode}
+              onDragOverNode={onDragOverNode}
+              onDragLeaveNode={onDragLeaveNode}
+              onDropNode={onDropNode}
+              onDragEnd={onDragEnd}
+              onMove={onMove}
+              canMoveUp={index > 0}
+              canMoveDown={index < node.children!.length - 1}
             />
           ))}
         </div>
@@ -237,6 +359,15 @@ export function FolderTree({
   const queryClient = useQueryClient();
   const [renameTarget, setRenameTarget] = useState<FolderNode | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<FolderNode | null>(null);
+  // 拖拽排序：记录被拖目录与其父级，只有同父级的节点才能作为落点
+  const [dragging, setDragging] = useState<{
+    id: number;
+    parentId: number;
+  } | null>(null);
+  const [dropTarget, setDropTarget] = useState<{
+    id: number | string;
+    position: "before" | "after";
+  } | null>(null);
 
   // 删除目录（仅当目录及其下级无图片、无回收站图片时后端才允许）
   const deleteMutation = useMutation({
@@ -255,6 +386,31 @@ export function FolderTree({
       toast.add({
         type: "error",
         title: "删除失败",
+        description: err.message,
+        priority: "high",
+      });
+    },
+  });
+
+  // 同级排序：后端会校验传入的目录必须属于同一个父级且覆盖全部同级目录
+  const sortMutation = useMutation({
+    mutationFn: async ({
+      parentId,
+      ids,
+    }: {
+      parentId: number;
+      ids: number[];
+    }) => {
+      return await api.put("/folders/sort", { parent_id: parentId, ids });
+    },
+    onSuccess: ({ msg }) => {
+      toast.add({ type: "success", description: msg });
+      queryClient.invalidateQueries({ queryKey: ["folders"] });
+    },
+    onError: (err: Error) => {
+      toast.add({
+        type: "error",
+        title: "排序失败",
         description: err.message,
         priority: "high",
       });
@@ -296,8 +452,68 @@ export function FolderTree({
   });
   const userName = user?.user_name ?? "";
 
+  const handleDragStart = (node: FolderNode) => {
+    if (typeof node.id !== "number") return;
+    setDragging({ id: node.id, parentId: node.parentId });
+    setDropTarget(null);
+  };
+
+  const handleDragOver = (node: FolderNode, position: "before" | "after") => {
+    setDropTarget((prev) =>
+      prev?.id === node.id && prev.position === position
+        ? prev
+        : { id: node.id, position },
+    );
+  };
+
+  const handleDragLeave = (node: FolderNode) => {
+    setDropTarget((prev) => (prev?.id === node.id ? null : prev));
+  };
+
+  const handleDragEnd = () => {
+    setDragging(null);
+    setDropTarget(null);
+  };
+
+  // 放下：只有同父级才处理，把被拖目录插到目标的前 / 后
+  const handleDrop = (target: FolderNode, position: "before" | "after") => {
+    const drag = dragging;
+    handleDragEnd();
+    if (!drag || drag.parentId !== target.parentId || drag.id === target.id) {
+      return;
+    }
+
+    const ids = folders
+      .filter((folder) => folder.parent_id === target.parentId)
+      .map((folder) => folder.id);
+    const from = ids.indexOf(drag.id);
+    if (from < 0) return;
+
+    const next = ids.filter((id) => id !== drag.id);
+    let to = next.indexOf(target.id as number);
+    if (to < 0) return;
+    if (position === "after") to += 1;
+    next.splice(to, 0, drag.id);
+
+    if (next.every((id, index) => id === ids[index])) return;
+    sortMutation.mutate({ parentId: target.parentId, ids: next });
+  };
+
+  // 菜单上移 / 下移：与相邻的同级目录交换位置
+  const handleMove = (node: FolderNode, direction: -1 | 1) => {
+    const ids = folders
+      .filter((folder) => folder.parent_id === node.parentId)
+      .map((folder) => folder.id);
+    const index = ids.indexOf(node.id as number);
+    const target = index + direction;
+    if (index < 0 || target < 0 || target >= ids.length) return;
+
+    const next = [...ids];
+    [next[index], next[target]] = [next[target], next[index]];
+    sortMutation.mutate({ parentId: node.parentId, ids: next });
+  };
+
   const treeFolders = buildTree(folders);
-  const allFolders: FolderNode[] = [...virtualRoots(stats), ...treeFolders];
 
   return (
     <div className="flex flex-col h-full bg-sidebar">
@@ -331,7 +547,7 @@ export function FolderTree({
       </div>
 
       <div className="flex-1 overflow-y-auto px-2 py-3 space-y-0.5">
-        {allFolders.map((node) => (
+        {virtualRoots(stats).map((node) => (
           <FolderItem
             key={node.id}
             node={node}
@@ -340,6 +556,39 @@ export function FolderTree({
             onSelect={onSelect}
             onRename={(n) => setRenameTarget(n)}
             onDelete={(n) => setDeleteTarget(n)}
+            draggingId={dragging?.id}
+            draggingParentId={dragging?.parentId}
+            dropTarget={dropTarget}
+            onDragStartNode={handleDragStart}
+            onDragOverNode={handleDragOver}
+            onDragLeaveNode={handleDragLeave}
+            onDropNode={handleDrop}
+            onDragEnd={handleDragEnd}
+            onMove={handleMove}
+            canMoveUp={false}
+            canMoveDown={false}
+          />
+        ))}
+        {treeFolders.map((node, index) => (
+          <FolderItem
+            key={node.id}
+            node={node}
+            depth={0}
+            selectedId={selectedId}
+            onSelect={onSelect}
+            onRename={(n) => setRenameTarget(n)}
+            onDelete={(n) => setDeleteTarget(n)}
+            draggingId={dragging?.id}
+            draggingParentId={dragging?.parentId}
+            dropTarget={dropTarget}
+            onDragStartNode={handleDragStart}
+            onDragOverNode={handleDragOver}
+            onDragLeaveNode={handleDragLeave}
+            onDropNode={handleDrop}
+            onDragEnd={handleDragEnd}
+            onMove={handleMove}
+            canMoveUp={index > 0}
+            canMoveDown={index < treeFolders.length - 1}
           />
         ))}
       </div>

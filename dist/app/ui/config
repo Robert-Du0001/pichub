@@ -8,7 +8,8 @@
             "gatewaySocket": "app.sock",
             "gatewayPrefix": "/app/pichub",
             "url": "/app/pichub",
-            "allUsers": false
+            "fileTypes": ["jpg", "png", "svg", "webp", "bmp", "gif"],
+            "allUsers": true
         }
     }
 }
